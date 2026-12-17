@@ -13,9 +13,8 @@ a record of which checks really ran against which code, an independent
 reviewer in a fresh context, and gates that code enforces through Claude Code
 and Codex hooks. Nothing counts as done until the evidence says so.
 
-It is small on purpose: 8 commands, 4 agents, and about 6K tokens of
-instructions in total. About 600 tokens load per session whether you use it or
-not.
+The 8 commands and 4 agents share about 6,600 tokens of instructions.
+About 600 tokens load per session.
 
 ## Press start
 
@@ -72,12 +71,24 @@ data), and ships only when you ask.
 | `/god-review` | Independent review in a fresh context, then fix and record |
 | `/god-harden` | OWASP Top 10 pass with dependency and secret checks |
 | `/god-ship` | Pass the ship gate, then deploy, verify health, record |
-| `/god-status` | State, evidence freshness, and open risks, read-only |
+| `/god-status` | Check progress or get a read-only handoff for the next session |
 
 Four optional agents back the powers: `god-planner`, `god-executor`,
 `god-reviewer`, and `god-security-auditor`. The skills never require them; the
 agent running a skill decides whether to delegate, and passes the model and
 reasoning effort explicitly instead of letting a subagent inherit its own.
+
+## Picking up work
+
+Try `/god-status Catch me up on the CSV fix`. The agent checks the saved
+next step against recent commits, local edits and current evidence. If the
+fix already landed and a new test is sitting untracked, you should hear
+about both. A handoff leaves the files alone.
+
+Use `/god Take over the CSV fix` to continue. A repair starts with a
+reproduction. A performance change needs a baseline and a repeat of the
+same workload. The agent reports what it observed separately from the
+project check, including any part it could not exercise.
 
 ## Achievements
 
@@ -155,6 +166,7 @@ install does not put `godpowers` on your PATH, so run these as
 ```text
 godpowers init [--verify "<cmd>"]       set up .godpowers/
 godpowers status [--json]               stage, evidence freshness, risks, next step
+godpowers status --handoff [--json]     saved context, branch, local changes and current evidence
 godpowers verify "<cmd>"                run a check and record it
 godpowers record review|harden|ship --pass|--fail --summary "<text>"
 godpowers gate ship [--base <ref>]      the release gate, by risk tier
@@ -181,7 +193,7 @@ in code.
 | --- | --- | --- |
 | Commands | 124 | 8 |
 | Agents | 41 | 4 |
-| Prompt text shipped | about 1.35 MB | about 24 KB |
+| Prompt text shipped | about 1.35 MB | about 26 KB |
 | Gates | written instructions | Stop and commit hooks, plus `gate ship` |
 
 If you need the 6.x commands, the unscoped `godpowers@6` package still installs them
@@ -215,6 +227,7 @@ discussion.
 
 - [Architecture](ARCHITECTURE.md)
 - [Reference](docs/reference.md)
+- [How Godpowers compares with tstack, gstack, pstack and mstack](docs/stack-comparison.md)
 - [Migrating from 6.x](docs/migrating-from-6.md)
 - [Contributing and getting help](CONTRIBUTING.md)
 - [Security](SECURITY.md)

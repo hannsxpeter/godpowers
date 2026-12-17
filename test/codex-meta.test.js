@@ -4,7 +4,9 @@ const fs = require('fs');
 const path = require('path');
 
 const install = require('../lib/install');
-const { tempDir } = require('./helpers');
+const frontmatter = require('../lib/frontmatter');
+const { NPX_SPEC } = require('../lib/paths');
+const { read, tempDir } = require('./helpers');
 
 const SRC = path.join(__dirname, '..');
 const metaPath = (base, root, name) => path.join(base, root, name, 'agents', 'openai.yaml');
@@ -41,6 +43,24 @@ test('Codex install writes the metadata, Claude does not, and uninstall removes 
   for (const name of names) {
     assert.ok(fs.existsSync(path.join(other, '.claude/skills', name, 'SKILL.md')));
     assert.ok(!fs.existsSync(path.join(other, '.claude/skills', name, 'agents')), name);
+  }
+});
+
+test('only the Codex copy drops the Claude argument hint', t => {
+  const base = tempDir('gp-hint-');
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  install.install('codex', { srcDir: SRC, base, local: true });
+  install.install('claude', { srcDir: SRC, base, local: true });
+  for (const name of ['god', 'god-build', 'god-plan', 'god-review']) {
+    const source = frontmatter.parse(read(SRC, `skills/${name}/SKILL.md`));
+    const codex = frontmatter.parse(read(base, `.agents/skills/${name}/SKILL.md`));
+    const claude = frontmatter.parse(read(base, `.claude/skills/${name}/SKILL.md`));
+    const { 'argument-hint': hint, ...expected } = source.data;
+    assert.ok(hint, name);
+    assert.deepEqual(codex.data, expected, name);
+    assert.deepEqual(claude.data, source.data, name);
+    assert.equal(codex.body, source.body.replaceAll(NPX_SPEC, 'node ".codex/godpowers/bin/godpowers.js"'), name);
+    assert.equal(claude.body, source.body.replaceAll(NPX_SPEC, 'node ".claude/godpowers/bin/godpowers.js"'), name);
   }
 });
 

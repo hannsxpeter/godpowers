@@ -13,7 +13,7 @@ dependency.
   `PLAN.md`.
 - **Mythify**: executed verification records instead of claimed ones. Godpowers
   keeps this as `godpowers verify` and the evidence ledger, rewritten for 7.0.
-- **pstack** (MIT): the blast-radius review idea behind the reviewer's "one
+- **[pstack](https://github.com/cursor/plugins/tree/main/pstack)** (MIT): the blast-radius review idea behind the reviewer's "one
   fact that must hold" check, and the prose-pattern review behind the advisory
   notes in `godpowers lint`.
 - **tstack** ([github.com/t3dotgg/tstack](https://github.com/t3dotgg/tstack), MIT,
@@ -31,3 +31,7 @@ dependency.
 A future copy of a substantial portion of an MIT-licensed source would need its
 copyright and permission notice. Godpowers itself is MIT licensed; see
 [LICENSE](LICENSE).
+
+The [stack comparison](docs/stack-comparison.md) traces the handoff and
+verification changes to tstack's takeover, pstack's playbooks, gstack's QA
+and mstack's skill tests.

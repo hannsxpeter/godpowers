@@ -134,6 +134,7 @@ godpowers init [--verify "<cmd>"] [--goal "<text>"] [--no-agents-md]
 godpowers migrate [--dry-run]           6.x layout to 7.x; archives, backs up instruction files
 godpowers clean [--dry-run]             remove 6.x blocks from AGENTS.md, CLAUDE.md, rule files
 godpowers status [--json]               stage, evidence freshness, risks, next step
+godpowers status --handoff [--json]     saved context, branch, local changes and current evidence
 godpowers verify "<cmd>" [--claim "<text>"]   run a check and record it
 godpowers verify "<cmd>" --force        run even if it already passed on this code
 godpowers fast [files...]               run the STATE.md "fast:" check; never recorded
@@ -220,6 +221,43 @@ files that turned binary, fewer test declarations or assertions in a file, and
 added skip or focus markers. It
 exits 1 with findings. Put `godpowers: allow-test-change` on a line to mark a
 deliberate change.
+
+### Handoffs
+
+Run `godpowers status --handoff` to pick up a task in another session.
+The report combines the first lines of Goal, Now and Next with the current
+branch, HEAD, local changes, evidence and risk counts. The saved next step
+can be out of date. Check recent commits and the working files before
+acting on it. The command does not run tests or update project state.
+
+For a v7 project, `--json` separates the saved suggestion in `recordedNext`
+from observations about the checkout. Outside a v7 project it returns
+only the layout.
+
+| Field | Meaning |
+| --- | --- |
+| `git.state`, `git.branch`, `git.head` | The checkout state, branch name and full commit ID. A detached checkout has no branch. A new branch before its first commit has no HEAD commit. |
+| `git.changes` | A total and up to 12 sorted display paths whose contents differ from the reported commit, including deletions and untracked files. A null value means the comparison was unavailable. |
+| `evidence.current` | The check result and review, security and ship attestations for the current project contents. A waiver is distinct from a pass. |
+| `evidence.otherTrees` | Counts of checks, waivers, reviews, security and ship records on other project contents. Waivers count under `check`. The counts include failures. |
+| `evidence.ledger` | Ledger error and warning counts. Integrity errors make current evidence unknown. |
+| `gate` | The active gate setting, `on` or `off`. |
+| `failedReviewRounds`, `warnings` | The number of failed rounds since the last passing review and any warnings. Three failed rounds prompt a reminder to reconsider the approach. |
+
+If the code changed during a passing check and later returned to the
+starting contents, the handoff reports the check as unknown. Run
+`godpowers verify` again. A handoff is informational and does not change
+the gates.
+
+The path comparison follows the [fingerprint rules](#gates). It excludes
+ignored files and `.godpowers/`. It can miss a staged change if the working
+file already matches HEAD again. Inspect the index separately before
+committing. Display paths can be shortened or escaped. Read the original
+paths from Git before using them in a command.
+
+Use the handoff locally. It omits raw check output and review notes, but
+state text, branch names and paths can still contain private information.
+For a PR, use `godpowers verdict`.
 
 ## Per-edit feedback hook
 

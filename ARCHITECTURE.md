@@ -66,7 +66,7 @@ test/                 node:test suites
 | `gate.js` | Stop gate and the tiered ship gate |
 | `lint.js` | Structural checks on `.godpowers/` files |
 | `prose.js` | Advisory prose notes for PLAN.md and DECISIONS.md |
-| `status.js` | Status view and the session brief |
+| `status.js` | Status view, session brief and the opt-in handoff comparing the working snapshot with HEAD |
 | `hooks.js` | SessionStart, Stop, and PreToolUse handlers for Claude Code and Codex |
 | `context.js` | The AGENTS.md note and removal of 6.x instruction blocks |
 | `init.js` | Project setup and check-command detection |
@@ -241,11 +241,15 @@ blocks the host.
 ## Install
 
 `install.install(host)` first validates the host's settings or hooks file, then
-removes 6.x leftovers, copies skills (directories for Claude Code and Codex, with each skill's `agents/openai.yaml` added for Codex only;
-flat files elsewhere) and agents (TOML for Codex), copies `bin/`, `lib/`, the
-skill and agent sources (which `doctor` and `budget` read), and `package.json`
-to `<host>/godpowers/` with a `.godpowers-runtime` marker, and merges the hook
-entries. The copy is built in a staging folder beside the old one, the old one
+removes 6.x leftovers and copies skills and agents. Claude Code and Codex
+get skill directories. Other hosts get flat files. For Codex only, the
+installer includes each skill's `agents/openai.yaml`, omits Claude Code's
+`argument-hint` from the active skill and writes agents as TOML.
+
+The installer copies `bin/`, `lib/`, the original skill and agent sources
+(which `doctor` and `budget` read), and `package.json` to `<host>/godpowers/`
+with a `.godpowers-runtime` marker and merges the hook entries.
+The copy is built in a staging folder beside the old one, the old one
 is moved aside, and the new one is renamed in (the old one goes back if that
 fails), so a reinstall from the copy itself works and a failed install leaves a
 working copy. On Claude Code and Codex the installed skills and agents call that

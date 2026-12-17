@@ -6,13 +6,13 @@ argument-hint: "[slice or change]"
 
 # /god-build
 
-1. Read STATE.md and PLAN.md. Work from the next unchecked slice, the one the user named, or the requirements the request lists, kept under Goal in STATE.md. If there is none of these and the change is not trivial, run /god-plan first.
-2. For each slice or requirement:
-   - Write or extend a test for its check and watch it fail, then make it pass with the smallest change that fits the existing code.
-   - Run the targeted tests directly while you work, and `npx -y @hxp-tools/godpowers@7 fast` after each slice (cheap, never recorded). The recorded check comes once, at the end. Never weaken, skip, or delete a test to get green.
-   - Keep refactor slices apart from behavior slices; do not change behavior inside a refactor.
+1. For investigation, report the findings and proposed fix. Build only when the user asks for a change or to resume one. On resume, reconcile STATE.md, PLAN.md, and the live checkout using /god-status. Preserve other people's changes. Take the user's named slice or requirements, or the first applicable unchecked slice in the plan. If no such slice exists and the change is substantial, use /god-plan.
+2. Implement and verify each slice.
+   - For a bug, reproduce the failure and trace it to its cause before fixing it. For performance, measure a baseline and repeat the same workload under the same conditions after the change.
+   - Write or extend a test that fails for the intended reason, then make it pass with the smallest change that fits the existing code. Keep behavior changes and refactors in separate slices. Never weaken, skip, or delete a test to get green.
+   - Run targeted tests directly. If STATE.md declares `fast`, run `npx -y @hxp-tools/godpowers@7 fast` after the slice. Exercise the changed behavior through its real entry point. For visible changes, use a browser when relevant and available.
    - Tick the slice in PLAN.md, if there is one.
-3. Independent slices that touch different files can go to subagents of your choice, run however you prefer, one slice each, with the slice text, the files involved, and the verify command. Before you start each one, say which model and effort you picked for its slice and why, then pass both explicitly (whichever your host accepts); never let it inherit yours. Size both to the slice: a small, fast model at low effort for mechanical slices, a stronger model or higher effort only where the logic is tricky. Run the full check yourself after they return (step 5).
+3. When project rules allow delegation, give each subagent one independent slice, its owned files, and the verify command. State which model and effort you chose and why, then pass both explicitly. Never let it inherit yours. Use a small model and low effort for simple mechanical work, and a stronger model or higher effort when the logic warrants it. Run the full check yourself after they return.
 4. Record lasting choices in DECISIONS.md as you make them. If a design choice turns out wrong, record the new decision and adjust the remaining slices.
-5. When every slice is done, record the project check once on the final code: `npx -y @hxp-tools/godpowers@7 verify "<verify command>"`. Fix and re-run until it passes. Then set `stage: review` in STATE.md and suggest /god-review.
-6. Report what changed, the verify result, and what is left.
+5. When every slice is done, record the project check on the final code with `npx -y @hxp-tools/godpowers@7 verify "<verify command>"`. Fix and re-run until it passes. Then set `stage: review` in STATE.md and suggest /god-review.
+6. Report what changed, the recorded project check, the behavior you exercised, and any verification gaps.

@@ -1,11 +1,11 @@
 ---
 godpowers: 7
 project: godpowers
-stage: ship
+stage: done
 verify: npm test
 fast: node scripts/check-text.js
 docs: README.md, CHANGELOG.md, CONTRIBUTING.md, ARCHITECTURE.md, SECURITY.md, INSPIRATION.md, CODE_OF_CONDUCT.md, docs/**
-updated: 2026-11-23
+updated: 2026-12-17
 ---
 # godpowers
 
@@ -13,6 +13,7 @@ updated: 2026-11-23
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
+- The unreleased skill refresh adds read-only handoffs and checks saved steps against the checkout. See docs/stack-comparison.md for the comparison and pilot.
 - 7.3.0 is on npm as @hxp-tools/godpowers (latest, published 2026-11-23 by hand as the one allowed first publish of a new name) and is the Latest GitHub release. The command stays `godpowers`. The local Claude Code and Codex install is on 7.3.0.
 - The unscoped `godpowers` package stops at 6.3.0. The v7.1.0 and v7.2.0 tags never reached npm; their GitHub releases stay drafts.
 - No NPM_TOKEN secret is set. The v7.3.0 tag publish run failed at authentication before the manual publish, which is expected.
