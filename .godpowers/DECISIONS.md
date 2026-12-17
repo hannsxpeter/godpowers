@@ -81,3 +81,8 @@ Why: The old spec is orphaned. Recognizing old notes keeps existing projects fro
 Context: The previous entry said `godpowers init` refreshes an AGENTS.md note that names the unscoped package. Review found the write could follow a substituted symlink or hard link, a stray begin marker could pair with a later block and erase text between them, and /god-init stops on an initialized project before init runs.
 Decision: Supersedes the refresh clause of the previous entry. `init` on a 7.x project changes nothing. `godpowers status` and `godpowers doctor` print a read-only warning when AGENTS.md at the project root is a regular file that still contains `npx -y godpowers@7`, and the user replaces the line by hand. Old notes are still recognized when cleaning. The scoped `npx -y @hxp-tools/godpowers@7` is what the AGENTS.md note uses and the fallback in skills; Claude Code and Codex installs substitute the path of the installed CLI instead.
 Why: A warning cannot corrupt a file or follow a link, and the one line is easy to fix by hand.
+
+## 2026-12-17: Preserve both paths of the November evidence ledger
+Context: In abf640a, records 44 and 54 both name record 43 as their parent. The first 53 rows match v7.1.0. The second path continues through the 7.4.1 release.
+Decision: Keep rows 1 through 43 and 54 onward active. Preserve the ten other rows unchanged in `.godpowers/archive/v7.1.0/evidence-44-53.jsonl.gz`. They are excluded from active statistics.
+Why: This keeps every original digest and local signature intact. To reconstruct the 111 rows at abf640a, insert the decompressed archive after active row 43 and stop after active row 101. The original SHA-256 is `c6275883d8663f453258b2612b76cd1f2a8028266ba3ec2be7fcec21b88613fe`.

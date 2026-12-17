@@ -33,9 +33,23 @@ test('every agent has a name, description, and tools, and skills only reference 
   }
   const shipped = new Set([...COMMANDS, 'godpowers', ...agents]);
   for (const rel of [...install.listSkills(SRC).map(n => `skills/${n}/SKILL.md`), ...agents.map(a => `agents/${a}.md`), 'README.md']) {
-    assert.doesNotMatch(readText(rel), /godpowers@7 (?:verify|fast(?: --hook)?)`/, `${rel} needs an explicit command or template`);
     for (const ref of readText(rel).match(/\bgod(?:-[a-z]+)+\b/g) || []) {
       assert.ok(shipped.has(ref), `${rel} references ${ref}, which is not shipped`);
+    }
+  }
+});
+
+test('check examples show an explicit command or a pinned template', () => {
+  const files = [
+    ...install.listSkills(SRC).map(name => `skills/${name}/SKILL.md`),
+    ...install.listAgents(SRC).map(file => `agents/${file}`),
+    'README.md', 'docs/reference.md'
+  ];
+  for (const file of files) {
+    const commands = readText(file).matchAll(/\bgodpowers(?:@[\w.^~-]+|\.js(?:\\?")?)?[ \t]+(verify|fast)\b([^`\r\n]*)/g);
+    for (const [example, action, args] of commands) {
+      const required = action === 'fast' ? /^(?:--hook\s+)?--expect\s+(['"]).+?\1/ : /^(?:--waive\s+)?(['"]).+?\1/;
+      assert.match(args.trim(), required, `${file}: ${example}`);
     }
   }
 });

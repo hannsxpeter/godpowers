@@ -1,7 +1,7 @@
 {
   "name": "godpowers",
-  "version": "7.4.1",
-  "description": "Durable project state, evidence-backed \"done\", and gates enforced by hooks. Eight commands and four agents.",
+  "version": "7.4.2",
+  "description": "Git-backed project memory for Claude Code and Codex. Catch stale handoffs and see which checks passed on the current code.",
   "author": {
     "name": "Godpowers"
   },
