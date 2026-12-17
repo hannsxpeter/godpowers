@@ -1,7 +1,7 @@
 ---
 godpowers: 7
 project: godpowers
-stage: ship
+stage: done
 verify: npm test
 fast: node scripts/check-text.js
 docs: README.md, CHANGELOG.md, CONTRIBUTING.md, ARCHITECTURE.md, SECURITY.md, INSPIRATION.md, CODE_OF_CONDUCT.md, docs/**
@@ -13,12 +13,11 @@ updated: 2026-12-17
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
-- Tag v7.4.0 at 979980f passed hook checks on Claude Code and Codex. npm still lists 7.3.0 after ENEEDAUTH on run 50100541983.
-- PR #106 merged as 4a8d506. The install and recovery guides on main include follow-up changes outside the tag.
+- Godpowers 7.4.0 shipped to npm and GitHub from tag v7.4.0 at 979980f. Run 50100541983 succeeded on attempt 2 using npm trusted publishing.
+- The public package matched the tagged build byte for byte. Registry signature, provenance, and clean Claude Code and Codex installs passed. The ship record belongs to the tag. Main includes later documentation updates.
 
 ## Next
-- Confirm npm saved the trusted publisher after security-key verification. If 7.4.0 is absent, rerun the failed job on the existing tag.
-- Follow CONTRIBUTING.md to verify the public package and create the GitHub release using the verdict for 979980f.
+- No release steps remain for 7.4.0. Check the open risks before planning the next change.
 
 ## Risks
 - [ ] low: Windows behavior (process-tree kill, argument quoting) is untested

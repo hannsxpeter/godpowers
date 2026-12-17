@@ -11,4 +11,4 @@ Ship read-only catch-up and per-turn drift notices to Claude Code and Codex.
 ## Slices
 - [x] 1. (behavior) Read-only handoffs and catch-up in PR #106. Verified by `test/handoff.test.js` and the CSV case in `docs/behavior-eval.md`.
 - [x] 2. (behavior) Turn observations and registration in PR #106. Verified by `test/turn.test.js` and `test/install.test.js`.
-- [ ] 3. (behavior) Publish and verify 7.4.0 using the release steps in CONTRIBUTING.md.
+- [x] 3. (behavior) Published 7.4.0 from 979980f in [run 50100541983](https://github.com/hannsxpeter/godpowers/actions/runs/50100541983/attempts/2). Verified the npm tarball, signature, provenance and both host installations.
