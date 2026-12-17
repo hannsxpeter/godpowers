@@ -134,6 +134,7 @@ godpowers init [--verify "<cmd>"] [--goal "<text>"] [--no-agents-md]
 godpowers migrate [--dry-run]           6.x layout to 7.x; archives, backs up instruction files
 godpowers clean [--dry-run]             remove 6.x blocks from AGENTS.md, CLAUDE.md, rule files
 godpowers status [--json]               stage, evidence freshness, risks, next step
+godpowers status --handoff [--json]     saved context, branch, local changes and current evidence
 godpowers verify "<cmd>" [--claim "<text>"]   run a check and record it
 godpowers verify "<cmd>" --force        run even if it already passed on this code
 godpowers fast [files...]               run the STATE.md "fast:" check; never recorded
@@ -220,6 +221,83 @@ files that turned binary, fewer test declarations or assertions in a file, and
 added skip or focus markers. It
 exits 1 with findings. Put `godpowers: allow-test-change` on a line to mark a
 deliberate change.
+
+### Handoffs
+
+Run `godpowers status --handoff` to pick up a task in another session.
+The report combines the first lines of Goal, Now and Next with the current
+branch, HEAD, local changes, evidence and risk counts. The saved next step
+can be out of date. Check recent commits and the working files before
+acting on it. The command does not run tests or update project state.
+
+For a v7 project, `--json` separates the saved suggestion in `recordedNext`
+from observations about the checkout. Plain `status --json` calls the
+same suggestion `next`. Outside a v7 project the handoff returns only the
+layout.
+
+Session briefs and both status views warn if the working `STATE.md`
+matches the file in both HEAD and its first parent. At least one commit
+landed without updating the note. Even an unrelated commit can produce
+that signal. The comparison skips notes over 64 KiB and unavailable Git
+objects. With or without a warning, check the saved step against the task.
+
+| Field | Meaning |
+| --- | --- |
+| `git.state`, `git.branch`, `git.head` | The checkout state, branch name and full commit ID. A detached checkout has no branch. A new branch before its first commit has no HEAD commit. |
+| `git.changes` | A total and up to 12 sorted display paths whose contents differ from the reported commit, including deletions and untracked files. A null value means the comparison was unavailable. |
+| `evidence.current` | The check result and review, security and ship attestations for the current project contents. A waiver is distinct from a pass. |
+| `evidence.otherTrees` | Counts of checks, waivers, reviews, security and ship records on other project contents. Waivers count under `check`. The counts include failures. |
+| `evidence.ledger` | Ledger error and warning counts. Integrity errors make current evidence unknown. |
+| `gate` | The active gate setting, `on` or `off`. |
+| `failedReviewRounds`, `warnings` | The number of failed rounds since the last passing review and any warnings. Three failed rounds prompt a reminder to reconsider the approach. |
+
+If the code changed during a passing check and later returned to the
+starting contents, the handoff reports the check as unknown. Run
+`godpowers verify` again. A handoff is informational and does not change
+the gates.
+
+The path comparison follows the [fingerprint rules](#gates). It excludes
+ignored files and `.godpowers/`. It can miss a staged change if the working
+file already matches HEAD again. Inspect the index separately before
+committing. Display paths can be shortened or escaped. Read the original
+paths from Git before using them in a command.
+
+Use the handoff locally. It omits raw check output and review notes, but
+state text, branch names and paths can still contain private information.
+For a PR, use `godpowers verdict`.
+
+### Changes between turns
+
+The Codex and Claude Code installs register a `UserPromptSubmit` hook.
+It observes changes on systems with POSIX ownership checks, including
+macOS and Linux. On Windows the command starts and exits silently.
+In a v7 project it compares the following local signals with the last
+observation for the same checkout and session.
+
+- The branch and HEAD commit, including a branch switch at the same commit.
+- The target ref, using the local copy of `origin/HEAD` or local `main`.
+  No fetch runs. Remote changes appear only after a fetch updates the ref.
+- The contents of `STATE.md`, `PLAN.md` and `DECISIONS.md`. For files over
+  64 KiB the hook checks size and timestamps.
+
+Session start or the first prompt establishes a baseline. The first
+successful Git read establishes the ref baseline. When the signals stay
+the same, the hook adds no context. A change gives the agent a short
+reminder to check the current request before resuming. This includes
+changes the agent made itself. The hook does not scan source files, run
+checks or contact a provider. Ask for a catch-up to inspect uncommitted
+work and available PR information.
+
+The hook stores digests in a private temporary directory. If a reboot or
+cleanup removes them, a resumed session starts with a new baseline.
+Ask for a catch-up to reconstruct older work. The hook saves no
+prompt text, branch names or note contents. A missing session ID, unsafe
+storage, a prompt payload over 2 MiB or lack of POSIX ownership checks
+disables that observation. The prompt still proceeds. This advisory is
+independent of the Stop gate and its original baseline. If a hook is
+killed while holding the session lock, advisories can stay silent for
+that session until temporary storage is cleared. A new session has its
+own lock. An explicit catch-up works independently.
 
 ## Per-edit feedback hook
 

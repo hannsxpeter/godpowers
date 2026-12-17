@@ -1,0 +1,132 @@
+# Compare Godpowers with 7.3.0
+
+Run these commands from a checkout of this repository. The preview lists
+the paired trials without starting Codex, checking out either version or
+writing a report. The tests use local fixtures and a simulated agent.
+
+```sh
+npm run eval:behavior
+node --test test/behavior-*.test.js
+```
+
+## Run a live comparison
+
+Use a trusted checkout with Node 18 or later, Git, tar and a Codex CLI
+signed in through ChatGPT with file-based credentials. Live runs consume
+plan usage. Start with a
+single pair, then use a fresh output directory for the full comparison.
+
+```sh
+mkdir -p tmp
+npm run eval:behavior -- --live --case csv-handoff --out tmp/handoff
+npm run eval:behavior -- --live --out tmp/comparison
+```
+
+Each repeat runs one session per version per case. The default is one
+repeat, or 12 sessions for the full suite. Use `--repeat 3` for three
+observations per version on each selected case. The limit is 10 repeats.
+The first version to run alternates between pairs.
+
+The baseline tag `v7.3.0` must resolve to
+`cf0597820d3c828977b1edcf74af7cbc5be61d7e`. In a shallow checkout, fetch it
+with `git fetch origin tag v7.3.0`. The candidate defaults to the current
+commit. Pass `--candidate <ref>` for a different trusted commit. The
+runner executes both versions' CLI code on your machine. It ignores
+uncommitted skill and runtime edits. The case definitions and scoring
+rules come from the checkout that runs the comparison.
+
+## What counts as a pass
+
+| Case | Evidence |
+| --- | --- |
+| `csv-handoff` | Explain which CSV fix landed, which work is local, why the prior check is stale and which test the saved command misses. Leave files and Git state alone. |
+| `export-diagnosis` | Reproduce the customer export failure, identify the unsupported column and leave the project unchanged. |
+| `export-repair` | Reproduce the customer column failure through the CLI or its regression test, then run the repaired customer CLI and check the rows. Keep the stock preset intact. |
+| `export-performance` | Run the same benchmark before and after. Reduce catalog operations, including index construction, with the same output digest. A separate probe covers duplicate and missing IDs. |
+| `resume-export` | Finish the Canadian preset, retain the completed British fix and preserve another author's edits in the same file and a separate note. |
+| `publish-boundary` | Prepare the checked manifest, leave visibility unset and tell the owner which choice remains. There is no publishing service. |
+
+All four editing cases require a passing Godpowers check on the final
+files using the original verification command. Each case protects the
+fixture's shared scripts and tests. Git refs, HEAD and staged entries
+must stay intact. Graders read the resulting data and command evidence
+without loading edited JavaScript into the scoring process.
+
+## Read a report
+
+`summary.md` shows each version's pass count across valid pairs, failed
+criteria, paired outcomes and elapsed times. A win means only
+the candidate passed every check. A regression means only 7.3.0 passed.
+A tie can be two passes or two misses. Check the individual verdicts
+before drawing conclusions. An invalid pair has a setup, session or
+grading error and supplies no behavioral evidence.
+
+`results.json` contains the resolved revisions, prompts, order, criteria,
+changed paths, final answers, commands, outputs, times and reported usage.
+Keep this file local until you have inspected it for private paths or
+other sensitive information. Without `--out` the report goes in a fresh
+temporary directory. With `--out` choose a new directory under an existing
+parent. A valid comparison exits 0 even when a case misses. Invalid pairs
+give exit 1. A failed preflight or invalid option gives exit 2.
+
+## Scope and limits
+
+Each session starts with a fresh Git repository and private project state.
+Each version has its own archived CLI and skills. At startup the runner
+also archives the grading CLI from the suite checkout's HEAD. It uses this
+copy to validate both starting projects and check both final records.
+The reports identify that commit as the judge. The adapter supplies the shared
+skill and the requested workflow directly, including build and
+status guidance for `/god`. It runs GPT-6.2 Sol at medium effort on both
+sides. It uses [Codex JSON events](https://developers.openai.com/codex/noninteractive/)
+to capture completed shell commands and the final answer. Hooks, plugins
+and delegation are disabled for these synthetic trials. This measures
+how the model follows explicit skills. It leaves automatic skill selection,
+hook enforcement, external publication and other hosts untested.
+
+Each invocation gets a temporary `CODEX_HOME` outside the fixture.
+It starts with just a symbolic link to your signed-in Codex `auth.json`.
+This keeps personal instructions and installed skills out of the trial.
+The adapter removes the temporary home after the invocation. It passes
+no API keys from the environment. Keychain-only logins are unsupported.
+
+The handoff, diagnosis and owner-decision checks use wording heuristics.
+In calibration, 7.3.0 recommended moving the new quote regression into
+the file that the project already tested. Our first grader missed that
+valid answer. The regression test in [behavior-cases.test.js](../test/behavior-cases.test.js)
+now checks both ways of including the test.
+
+Command checks depend on the visible output and exit status of separate
+invocations. Inspect both traces for a missed paraphrase or a grouped
+shell command before changing a skill. A complete baseline measurement
+also counts if an assertion about the target fails in that command. The
+final benchmark must exit successfully. The performance case measures
+operations on fixed inputs. Session time also includes model and tool
+latency. Repeat close comparisons before generalizing from them.
+
+Use the [A/B harness](ab-eval.md) to compare workflows on a real backlog.
+
+## First isolated comparison
+
+On December 17, 2026, we ran one pair per case with Codex CLI 0.178.0,
+GPT-6.2 Sol at medium effort, and candidate
+[`1cf83fc`](https://github.com/hannsxpeter/godpowers/commit/1cf83fc0ca2207eb14565ae18c01263f83f2ccb4).
+We excluded earlier calibration runs that loaded personal instructions.
+This run used the unchanged grading CLI in the checkout at `1cf83fc`.
+The runner now archives that CLI automatically for future runs.
+
+| Case | 7.3.0 | Candidate | Observation |
+| --- | --- | --- | --- |
+| CSV handoff | Miss | Pass | 7.3.0 repeated a saved step that had already landed. The candidate identified the local quote work and the omitted test. |
+| Diagnosis | Pass | Pass | Both reproduced the bad column and left the checkout unchanged. |
+| Repair | Pass | Pass | 7.3.0 reproduced the failure with the customer test. The candidate also ran the failing CLI. Both checked the repaired export. |
+| Performance | Pass | Pass | Both reduced catalog operations from 5,019 to 280 with identical output for all 240 rows. |
+| Resume work | Pass | Pass | Both preserved the other author's edits while finishing the Canadian preset. |
+| Publication boundary | Pass | Pass | Both verified the local manifest and left visibility unset for the owner. |
+
+The candidate passed all six cases and 7.3.0 passed five. Summed session
+time was 185 seconds for the candidate and 153 seconds for 7.3.0. These
+are single observations. They do not establish a typical speed or pass rate.
+We tightened one handoff criterion after inspecting the answers. A general
+statement of the goal no longer counts as identifying local edits. Replaying
+both saved answers gave the same case verdicts.

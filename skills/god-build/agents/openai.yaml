@@ -1,4 +1,4 @@
 interface:
   display_name: "God Build"
-  short_description: "Build planned slices test-first"
-  default_prompt: "Use $god-build to implement the next planned slice."
+  short_description: "Implement and verify the planned change"
+  default_prompt: "Use $god-build to implement the next planned slice and verify it through its normal entry point."

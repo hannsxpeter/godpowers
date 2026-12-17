@@ -1,4 +1,4 @@
 interface:
   display_name: "God"
-  short_description: "Pick the next step or drive a goal"
-  default_prompt: "Use $god to tell me the next step for this project."
+  short_description: "Catch up, resume work, or drive a project goal"
+  default_prompt: "Use $god to catch me up and recommend the next step for this project."

@@ -10,6 +10,23 @@ function tempDir(prefix = 'gp-test-') {
   return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
 }
 
+function isolateHookFiles(t) {
+  const scratch = tempDir('gp-hook-test-');
+  t.mock.method(os, 'tmpdir', () => scratch);
+  t.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
+}
+
+// The advisory skips a slow Git call in production. Test the result of
+// real Git plumbing without making correctness depend on a fast spawn.
+function allowSlowGit(t) {
+  t.mock.method(require('node:child_process'), 'spawnSync', (cmd, args, options) => {
+    if (cmd === 'git' && args[0] === '--no-pager' && options?.timeout === 250) {
+      return spawnSync(cmd, args, { ...options, timeout: 5000 });
+    }
+    return spawnSync(cmd, args, options);
+  });
+}
+
 // The machine-local evidence key lives under GODPOWERS_HOME. Tests get their
 // own, so they never read or create ~/.godpowers (child processes inherit it).
 if (!process.env.GODPOWERS_HOME) process.env.GODPOWERS_HOME = path.join(tempDir('gp-home-'), '.godpowers');
@@ -90,4 +107,4 @@ async function run(argv, { cwd, stdin = '', isTTY = false, env = {} } = {}) {
   }
 }
 
-module.exports = { tempDir, write, read, git, gitRepo, stateText, v7Repo, run };
+module.exports = { tempDir, isolateHookFiles, allowSlowGit, write, read, git, gitRepo, stateText, v7Repo, run };

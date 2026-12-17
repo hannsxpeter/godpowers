@@ -27,7 +27,9 @@ Godpowers keeps a project's memory on disk and refuses unverified "done". You do
 - `DECISIONS.md`: append-only log of lasting decisions, `## YYYY-MM-DD: title`. Supersede, never edit.
 - `evidence.jsonl`: written only by the CLI. Never edit it by hand.
 
-Update STATE.md at milestones (stage change, slice done, new risk), not after every edit.
+At a milestone (stage change, slice done, new risk), update Now and replace any completed or superseded Next step with the remaining work. Preserve unrelated tasks. Keep handoffs read-only.
+
+Before resuming a thread, check the next action against the user's latest request. If Godpowers flags a change, inspect the affected facts before relying on them. Mention drift only if it changes the recommendation. Use /god-status for a full catch-up.
 
 ## Evidence
 

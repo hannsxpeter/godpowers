@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A `UserPromptSubmit` hook for Claude Code and Codex alerts the agent when
+  the branch, HEAD, target ref or project notes change between prompts on
+  macOS and Linux. After reinstalling, check the new hook in Codex `/hooks`.
+- `godpowers status --handoff [--json]` shows the branch, HEAD, changed paths,
+  current evidence and saved next step without writing a handoff file.
+- The repository's [behavioral suite](docs/behavior-eval.md) compares six
+  tasks against Godpowers 7.3.0. `npm run eval:behavior` previews the plan
+  offline. Live comparisons require an explicit `--live`.
+
+### Changed
+
+- Session briefs and status label Next as a saved suggestion and warn when
+  the last commit left an older state file in place. An explicit catch-up
+  checks whether the work still makes sense before recommending a next step.
+- `/god-status` checks the saved handoff against the checkout. `/god` distinguishes
+  a request to catch up from a request to continue. Repairs and performance
+  work call for a reproduction or a comparable measurement alongside the
+  project check.
+- Codex installs omit `argument-hint` from skill frontmatter so the Codex
+  skill validator accepts it. Claude Code keeps its autocomplete hints.
+
 ## [7.3.0] - 2026-11-23
 
 The npm package is now `@hxp-tools/godpowers`. The unscoped `godpowers` package

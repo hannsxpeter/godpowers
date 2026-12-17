@@ -38,7 +38,7 @@ skills/<name>/SKILL.md  8 commands plus the shared `godpowers` skill
 agents/<name>.md      4 optional subagents
 hooks/hooks.json      hook registration for the Claude Code plugin
 .claude-plugin/       plugin and marketplace manifests
-scripts/              test runner, text lint, package check, A/B harness
+scripts/              test runner, text lint, package check, A/B and behavioral evaluations
 test/                 node:test suites
 ```
 
@@ -66,8 +66,9 @@ test/                 node:test suites
 | `gate.js` | Stop gate and the tiered ship gate |
 | `lint.js` | Structural checks on `.godpowers/` files |
 | `prose.js` | Advisory prose notes for PLAN.md and DECISIONS.md |
-| `status.js` | Status view and the session brief |
-| `hooks.js` | SessionStart, Stop, and PreToolUse handlers for Claude Code and Codex |
+| `status.js` | Status view, session brief and the opt-in handoff comparing the working snapshot with HEAD |
+| `hooks.js` | SessionStart, UserPromptSubmit, Stop, and PreToolUse handlers for Claude Code and Codex |
+| `turn.js` | Local Git reads and per-session change detection for the prompt hook |
 | `context.js` | The AGENTS.md note and removal of 6.x instruction blocks |
 | `init.js` | Project setup and check-command detection |
 | `migrate.js` | 6.x to 7.x migration |
@@ -207,13 +208,18 @@ started still holds the output pipes.
 
 ## Hooks
 
-The installer registers three command hooks. Claude Code gets them in
+The installer registers four command hooks. Claude Code gets them in
 `settings.json`, with an `if` filter so the PreToolUse hook only starts for
 `git commit`. Codex gets them in `hooks.json`. Both hosts send the same JSON on
 stdin.
 
 - **SessionStart** stores the starting snapshot in the temp directory, keyed
-  by project and session, and prints a three-line brief.
+  by project and session, and prints a brief. The brief treats the saved
+  Next as context and warns if the last commit left an older note in place.
+- **UserPromptSubmit** compares a separate, small record of [project
+  changes](docs/reference.md#changes-between-turns) with the previous
+  observation. It sends a short advisory to the agent only on change.
+  It never advances the Stop baseline or reads the conversation history.
 - **Stop** compares the current snapshot with the session's starting one (or
   HEAD). It allows the stop when nothing changed, only documentation changed, or
   a passing or waived record matches the current tree. Otherwise it continues
@@ -235,17 +241,22 @@ declares, without a permission prompt. The reference (docs/reference.md) shows a
 (`godpowers fast --hook`) that users can add to a trusted repository's own
 local settings.
 
-Every hook fails open: an internal error is shown as a system message and never
-blocks the host.
+Every hook fails open. The prompt hook drops unreadable input silently
+to avoid echoing prompt fragments. Other handlers show internal errors
+as system messages.
 
 ## Install
 
 `install.install(host)` first validates the host's settings or hooks file, then
-removes 6.x leftovers, copies skills (directories for Claude Code and Codex, with each skill's `agents/openai.yaml` added for Codex only;
-flat files elsewhere) and agents (TOML for Codex), copies `bin/`, `lib/`, the
-skill and agent sources (which `doctor` and `budget` read), and `package.json`
-to `<host>/godpowers/` with a `.godpowers-runtime` marker, and merges the hook
-entries. The copy is built in a staging folder beside the old one, the old one
+removes 6.x leftovers and copies skills and agents. Claude Code and Codex
+get skill directories. Other hosts get flat files. For Codex only, the
+installer includes each skill's `agents/openai.yaml`, omits Claude Code's
+`argument-hint` from the active skill and writes agents as TOML.
+
+The installer copies `bin/`, `lib/`, the original skill and agent sources
+(which `doctor` and `budget` read), and `package.json` to `<host>/godpowers/`
+with a `.godpowers-runtime` marker and merges the hook entries.
+The copy is built in a staging folder beside the old one, the old one
 is moved aside, and the new one is renamed in (the old one goes back if that
 fails), so a reinstall from the copy itself works and a failed install leaves a
 working copy. On Claude Code and Codex the installed skills and agents call that

@@ -84,7 +84,7 @@ test('Claude Code install writes skill directories, agents, runtime, and hooks, 
   assert.ok(fs.existsSync(path.join(base, '.claude/godpowers/.godpowers-runtime')));
   assert.equal(settings.hooks.PreToolUse.length, 2);
   install.install('claude', { srcDir: SRC, base });
-  assert.equal(ownCommands(json(base, '.claude/settings.json').hooks).length, 3, 'reinstalling does not duplicate hooks');
+  assert.equal(ownCommands(json(base, '.claude/settings.json').hooks).length, 4, 'reinstalling does not duplicate hooks');
 });
 
 test('Codex install uses ~/.agents/skills, TOML agents, and hooks.json', () => {
@@ -129,6 +129,23 @@ test('flat hosts get markdown files and no hooks; local installs use project-rel
   assert.throws(() => install.uninstall('nope', { base }), /unknown runtime/);
 });
 
+test('both hosts add one prompt hook and preserve existing handlers across reinstall and uninstall', t => {
+  const base = tempDir('gp-prompt-');
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  for (const [host, file] of [['codex', '.codex/hooks.json'], ['claude', '.claude/settings.json']]) {
+    const foreign = { hooks: [{ type: 'command', command: 'other-tool check' }] };
+    const original = { hooks: { UserPromptSubmit: [foreign] } };
+    write(base, file, JSON.stringify(original));
+    install.install(host, { srcDir: SRC, base });
+    install.install(host, { srcDir: SRC, base });
+    const cli = path.join(base, '.' + host, 'godpowers/bin/godpowers.js');
+    const expected = { type: 'command', command: 'node "' + cli + '" hook user-prompt-submit', timeout: 3 };
+    assert.deepEqual(json(base, file).hooks.UserPromptSubmit, [foreign, { hooks: [expected] }]);
+    install.uninstall(host, { base });
+    assert.deepEqual(json(base, file), original);
+  }
+});
+
 test('uninstall removes only Godpowers entries and hooks', () => {
   const base = legacyHome();
   install.install('claude', { srcDir: SRC, base });
@@ -157,7 +174,7 @@ test('install refuses to overwrite an invalid settings file', () => {
   assert.throws(() => install.install('claude', { srcDir: SRC, base }), /must contain a JSON object/);
   write(base, '.claude/settings.json', '');
   install.install('claude', { srcDir: SRC, base });
-  assert.equal(ownCommands(json(base, '.claude/settings.json').hooks).length, 3);
+  assert.equal(ownCommands(json(base, '.claude/settings.json').hooks).length, 4);
 });
 
 test('withoutOwnHooks keeps foreign entries, odd shapes, and the user own legacy-named scripts', () => {
@@ -191,7 +208,7 @@ test('settings are written through symlinks with their permissions kept', () => 
   assert.ok(fs.lstatSync(path.join(base, '.claude/settings.json')).isSymbolicLink());
   const target = JSON.parse(read(dotfiles, 'claude-settings.json'));
   assert.equal(target.env.TOKEN, 'x');
-  assert.equal(ownCommands(target.hooks).length, 3);
+  assert.equal(ownCommands(target.hooks).length, 4);
   assert.equal(fs.statSync(path.join(dotfiles, 'claude-settings.json')).mode & 0o777, 0o600);
 });
 
@@ -204,7 +221,7 @@ test('a symlink planted at a temp name cannot redirect the settings write', () =
   install.install('claude', { srcDir: SRC, base, local: true });
   assert.equal(fs.readFileSync(victim, 'utf8'), 'echo original\n');
   assert.equal(fs.lstatSync(path.join(base, '.claude/settings.json')).isSymbolicLink(), false);
-  assert.equal(ownCommands(json(base, '.claude/settings.json').hooks).length, 3);
+  assert.equal(ownCommands(json(base, '.claude/settings.json').hooks).length, 4);
   const crypto = require('crypto');
   const randomBytes = crypto.randomBytes;
   crypto.randomBytes = size => Buffer.alloc(size, 7);
@@ -259,13 +276,18 @@ test('doctor reports installs, missing hooks, and leftovers', () => {
   result = doctorTools.doctor({ base, srcDir: SRC, project: tempDir() });
   const after = result.runtimes.find(r => r.key === 'claude');
   assert.deepEqual(after.skills.missing, []);
-  assert.deepEqual(after.hooks.events.sort(), ['PreToolUse', 'SessionStart', 'Stop']);
+  assert.deepEqual(after.hooks.events.sort(), ['PreToolUse', 'SessionStart', 'Stop', 'UserPromptSubmit']);
   assert.deepEqual(after.legacy, []);
   const text = doctorTools.formatDoctor(result);
   assert.match(text, /hooks: {2}registered in/);
   assert.match(text, /open \/hooks once/);
   assert.match(text, /not a godpowers project/);
   const settings = json(base, '.claude/settings.json');
+  const prompt = settings.hooks.UserPromptSubmit;
+  delete settings.hooks.UserPromptSubmit;
+  fs.writeFileSync(path.join(base, '.claude/settings.json'), JSON.stringify(settings));
+  assert.match(doctorTools.formatDoctor(doctorTools.doctor({ base, srcDir: SRC })), /missing UserPromptSubmit/);
+  settings.hooks.UserPromptSubmit = prompt;
   delete settings.hooks.Stop;
   fs.writeFileSync(path.join(base, '.claude/settings.json'), JSON.stringify(settings));
   assert.match(doctorTools.formatDoctor(doctorTools.doctor({ base, srcDir: SRC })), /missing Stop/);
@@ -307,7 +329,7 @@ test('doctor, budget, and a reinstall run from the installed copy', () => {
   }
   for (const name of SKILLS) assert.ok(fs.existsSync(path.join(base, '.claude/skills', name, 'SKILL.md')), name);
   assert.ok(read(base, '.claude/skills/god/SKILL.md').includes(`node "${path.join(installed, 'bin/godpowers.js')}"`));
-  assert.equal(ownCommands(json(base, '.claude/settings.json').hooks).length, 3);
+  assert.equal(ownCommands(json(base, '.claude/settings.json').hooks).length, 4);
   const codex = cli(['--codex', '--global']);
   assert.equal(codex.status, 0, codex.stderr);
   assert.ok(fs.existsSync(path.join(base, '.codex/godpowers/skills/god/SKILL.md')), 'Codex installs from the Claude Code copy');

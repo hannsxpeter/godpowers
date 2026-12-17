@@ -1,4 +1,4 @@
 interface:
   display_name: "God Status"
-  short_description: "Show project state, evidence, and risks"
-  default_prompt: "Use $god-status to show where the project stands."
+  short_description: "Catch up on a thread and check what still needs doing"
+  default_prompt: "Use $god-status to catch me up and check whether the saved next step still applies."

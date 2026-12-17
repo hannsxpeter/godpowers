@@ -1,7 +1,7 @@
 {
   "name": "@hxp-tools/godpowers",
   "version": "7.3.0",
-  "description": "Durable project state, evidence-backed \"done\", and gates enforced by hooks for Claude Code, Codex, and other AI coding tools. Eight commands, four agents, about 6K tokens of instructions.",
+  "description": "Project memory, read-only handoffs and checks tied to the current code. Eight commands and four agents, with hooks for Claude Code and Codex.",
   "bin": {
     "godpowers": "./bin/godpowers.js"
   },
@@ -21,6 +21,7 @@
     "lint": "node scripts/check-text.js",
     "pack:check": "node scripts/check-pack.js",
     "ab": "node scripts/ab-eval.js",
+    "eval:behavior": "node scripts/behavior-eval.js",
     "release:check": "npm run lint && npm run coverage && npm run budget && npm run pack:check && npm audit --omit=dev"
   },
   "keywords": [

@@ -1,5 +1,5 @@
 {
-  "description": "Godpowers gates: session brief, verification before finishing, and lint before commits",
+  "description": "Godpowers session brief, thread drift, verification before finishing, and lint before commits",
   "hooks": {
     "SessionStart": [
       {
@@ -8,6 +8,17 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/godpowers.js\" hook session-start",
             "timeout": 20
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/godpowers.js\" hook user-prompt-submit",
+            "timeout": 3
           }
         ]
       }
