@@ -133,7 +133,7 @@ directly too:
 godpowers init [--verify "<cmd>"] [--goal "<text>"] [--no-agents-md]
 godpowers migrate [--dry-run]           6.x layout to 7.x; archives, backs up instruction files
 godpowers clean [--dry-run]             remove 6.x blocks from AGENTS.md, CLAUDE.md, rule files
-godpowers status [--json]               stage, evidence freshness, risks, next step
+godpowers status [--json]               stage, evidence freshness, risks, saved next step
 godpowers status --handoff [--json]     saved context, branch, local changes and current evidence
 godpowers verify "<cmd>" [--claim "<text>"]   run a check and record it
 godpowers verify "<cmd>" --force        run even if it already passed on this code

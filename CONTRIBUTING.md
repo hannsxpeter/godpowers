@@ -55,9 +55,12 @@ Say what changed and why in the body when it is not obvious.
 
 ## Releasing
 
-1. Update the version in `package.json`, `.claude-plugin/plugin.json`, and
-   `.claude-plugin/marketplace.json`, and add the CHANGELOG entry.
-2. `npm run release:check`. `godpowers gate ship` checks the tier of the
+1. Update the version in `package.json`, both root version fields in
+   `package-lock.json`, `.claude-plugin/plugin.json` and
+   `.claude-plugin/marketplace.json`. Move the release notes from
+   `[Unreleased]` to their dated CHANGELOG entry.
+2. Record `npm test` with `godpowers verify "npm test"` and run
+   `npm run release:check`. `godpowers gate ship` checks the tier of the
    change since the last tag (low: a check; normal: also a review; high: also
    a security record), so run it before tagging.
 3. Commit and push `main`.
@@ -65,28 +68,32 @@ Say what changed and why in the body when it is not obvious.
    The publish workflow checks the tag against `package.json` and `main`, runs
    the release check again, and publishes with provenance. Never run
    `npm publish` by hand.
-5. `gh release create v<version>` with the CHANGELOG entry as the notes
-   (`--notes "..."`, or `--generate-notes` and then edit).
+5. Confirm `npm view @hxp-tools/godpowers@latest version` matches the tag
+   and smoke-test a clean install. Create the GitHub release with
+   `gh release create v<version> --verify-tag --notes-file <file>` using
+   the CHANGELOG entry and `godpowers verdict`.
 
-The package is published as `@hxp-tools/godpowers` (`publishConfig.access` is
-`public`), so the `@hxp-tools` scope on npmjs.com must exist and the trusted
-publisher or token must be for that package.
+For npm trusted publishing, configure `@hxp-tools/godpowers` for GitHub
+Actions, repository `hannsxpeter/godpowers`, workflow `publish.yml`, no
+environment and direct publishing enabled. Leave the `NPM_TOKEN` repository
+secret unset. The workflow also supports a granular publish token if one
+is configured. If authentication fails, check the package permissions,
+confirm the version is absent from npm and rerun the failed job on the
+original tag.
 
-The only exception to "never run `npm publish` by hand" is the first publish of
-a new package name, because npm trusted publishing can only be configured on a
-package that already exists. The maintainer runs that publish from the tagged
-commit, then sets the trusted publisher for `publish.yml`, and every later
-release goes through the tag push. The trusted publisher must allow a direct
-`npm publish` (not only staging), name the workflow `publish.yml`, leave the
-environment blank, and the `NPM_TOKEN` secret must not be set.
+To roll back a host installation, back up the settings and remove the
+current hooks with the current installer before installing the previous
+version. The 7.3.0 installer cannot remove the new prompt hook.
 
-Publishing authenticates with npm Trusted Publishing when it is configured for
-this repository and `.github/workflows/publish.yml` on npmjs.com (package
-settings, Trusted Publisher, GitHub Actions), and the `NPM_TOKEN` secret is
-removed. Otherwise it uses the `NPM_TOKEN` secret, which must be a granular
-token with publish rights. An `E404` on the final `PUT` means npm rejected the
-credentials; fix them and re-run the failed job. Nothing is published before
-that step succeeds.
+#### Roll back both global hosts from 7.4.0
+
+```bash
+npx -y @hxp-tools/godpowers@7.4.0 --claude --codex --global --uninstall
+npx -y @hxp-tools/godpowers@7.3.0 --claude --codex --global
+npx -y @hxp-tools/godpowers@7.3.0 doctor
+```
+
+Keep published versions and tags intact. Release a fix as a new version.
 
 ## Dependencies and security advisories
 

@@ -27,16 +27,23 @@ Include what you have. A partial report is far better than none:
 Knowing this helps you judge the risks.
 
 - **The installer** writes skill and agent files into your AI tool's config
-  directory, copies the CLI to `<config>/godpowers/`, and merges three hook
+  directory, copies the CLI to `<config>/godpowers/`, and merges four hook
   entries into `~/.claude/settings.json` or `~/.codex/hooks.json`. It only
   changes entries it owns, writes through symlinks, keeps file permissions,
   and refuses a settings file that is not valid JSON. Uninstall removes exactly
   those entries.
-- **The hooks** run `node <config>/godpowers/bin/godpowers.js hook <event>` at
-  session start, at the end of each agent turn, and before `git commit`. They
-  read the project's `.godpowers/` files and run read-only `git` commands, and
-  write a small session file (mode 0600, pruned after a week) in your temp
-  directory. They make no network calls and fail open.
+- **Hook commands** run `node <config>/godpowers/bin/godpowers.js hook <event>`.
+  Godpowers makes no network requests from these handlers. Local Git
+  configuration can still invoke helpers during a snapshot. Internal errors
+  let the turn proceed. The gates block only on a confirmed finding.
+- **Session and gate hooks** run at session start, at the end of a turn
+  and before a commit. They read project files and local Git data. The
+  starting snapshot and verification reminders live in a temporary session
+  file (mode 0600, pruned after a week).
+- **The [prompt hook](docs/reference.md#changes-between-turns)** compares
+  local Git refs and project notes on systems with POSIX ownership checks.
+  It stores digests in a separate private temporary directory and never
+  saves prompt text. A failure leaves the prompt unblocked.
 - **`godpowers verify "<command>"`** runs the command you or your agent give it,
   through your shell, in the project directory. It has the same power as typing
   the command yourself. Treat verify commands like any other command an agent

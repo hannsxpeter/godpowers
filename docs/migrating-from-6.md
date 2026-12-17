@@ -7,8 +7,10 @@ moves and how.
 
 ## 1. Reinstall
 
-From 7.3.0 the npm package is `@hxp-tools/godpowers`. The old unscoped
-`godpowers` package stops at 6.3.0, and the command is still `godpowers`.
+The npm package is `@hxp-tools/godpowers`. The old unscoped package stops
+at 6.3.0. If `npm ls -g godpowers` shows the old global CLI, remove it
+with `npm uninstall -g godpowers` before installing the scoped CLI with
+`npm install -g @hxp-tools/godpowers`. Both use the same command name.
 
 ```bash
 npx -y @hxp-tools/godpowers@7 --claude --codex --global
@@ -25,7 +27,8 @@ Check the result:
 npx -y @hxp-tools/godpowers@7 doctor
 ```
 
-In Codex, open `/hooks` once and trust the three Godpowers hooks.
+In Codex, open `/hooks`. Review and trust the Godpowers entries for
+`SessionStart`, `UserPromptSubmit`, `Stop` and `PreToolUse`.
 
 ## 2. Migrate each project
 

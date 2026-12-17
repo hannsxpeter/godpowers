@@ -40,6 +40,9 @@ test('every agent has a name, description, and tools, and skills only reference 
 });
 
 test('version numbers agree across the package, plugin, marketplace, and changelog', () => {
+  const lock = JSON.parse(readText('package-lock.json'));
+  assert.equal(lock.version, pkg.version, 'lockfile version');
+  assert.equal(lock.packages[''].version, pkg.version, 'root package in lockfile');
   const plugin = JSON.parse(readText('.claude-plugin/plugin.json'));
   const market = JSON.parse(readText('.claude-plugin/marketplace.json'));
   assert.equal(plugin.version, pkg.version);

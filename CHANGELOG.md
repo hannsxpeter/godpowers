@@ -7,26 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.4.0] - 2026-12-17
+
 ### Added
 
 - A `UserPromptSubmit` hook for Claude Code and Codex alerts the agent when
   the branch, HEAD, target ref or project notes change between prompts on
-  macOS and Linux. After reinstalling, check the new hook in Codex `/hooks`.
+  macOS and Linux. After reinstalling, review and trust the new hook in
+  Codex `/hooks`.
 - `godpowers status --handoff [--json]` shows the branch, HEAD, changed paths,
   current evidence and saved next step without writing a handoff file.
-- The repository's [behavioral suite](docs/behavior-eval.md) compares six
+- The repository's [behavioral suite](https://github.com/hannsxpeter/godpowers/blob/v7.4.0/docs/behavior-eval.md) compares six
   tasks against Godpowers 7.3.0. `npm run eval:behavior` previews the plan
   offline. Live comparisons require an explicit `--live`.
 
 ### Changed
 
 - Session briefs and status label Next as a saved suggestion and warn when
-  the last commit left an older state file in place. An explicit catch-up
-  checks whether the work still makes sense before recommending a next step.
-- `/god-status` checks the saved handoff against the checkout. `/god` distinguishes
-  a request to catch up from a request to continue. Repairs and performance
-  work call for a reproduction or a comparable measurement alongside the
-  project check.
+  the last commit left an older state file in place. A read-only catch-up
+  checks the checkout and available PR information before recommending
+  whether to continue, revise or retire a task.
+- `/god` distinguishes catching up from resuming work. Repairs call for
+  a reproduction and performance work calls for comparable measurements.
 - Codex installs omit `argument-hint` from skill frontmatter so the Codex
   skill validator accepts it. Claude Code keeps its autocomplete hints.
 

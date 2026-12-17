@@ -13,8 +13,8 @@ a record of which checks really ran against which code, an independent
 reviewer in a fresh context, and gates that code enforces through Claude Code
 and Codex hooks. Nothing counts as done until the evidence says so.
 
-The 8 commands and 4 agents share about 6,600 tokens of instructions.
-About 600 tokens load per session.
+The 8 commands and 4 agents share about 6,800 tokens of instructions.
+About 600 tokens load per session. Run `godpowers budget` for the current estimate.
 
 ## Press start
 
@@ -22,8 +22,8 @@ About 600 tokens load per session.
 npx @hxp-tools/godpowers --claude --global
 ```
 
-Godpowers moved from `godpowers` to `@hxp-tools/godpowers` on npm in 7.3.0; the
-old package stops at 6.3.0. The command you run is still `godpowers`.
+The npm package is `@hxp-tools/godpowers`. The command is still `godpowers`.
+If an older command runs, follow the [upgrade steps](docs/migrating-from-6.md#1-reinstall).
 
 Then, in your repository, run `/god-init`, and ask `/god` for what you want.
 `/god` with no goal tells you where you stand and the next step.
@@ -90,9 +90,9 @@ The handoff leaves files, branches and PRs alone.
 > quote test is untracked and the project check skips it. Include it in
 > the check before relying on a pass.
 
-On each user prompt, Claude Code and Codex can [flag changes between
-turns](docs/reference.md#changes-between-turns) to the agent. If someone
-switches branches, commits a fix or rewrites the plan, the agent gets a
+On macOS and Linux, Claude Code and Codex [check for changes between
+turns](docs/reference.md#changes-between-turns). A branch switch, new
+commit, updated target ref or change to project notes gives the agent a
 short reminder to check what still applies. Unchanged turns stay quiet.
 
 Use `/god Take over the CSV fix` to continue. A repair starts with a
@@ -149,8 +149,8 @@ boss:
 - **Commit hook.** `git commit` is blocked while `godpowers lint` finds errors
   in `.godpowers/`, such as a malformed risk line or an edited past decision.
 
-Hooks exist only on Claude Code and Codex. On other hosts the gates are
-instructions. A waiver (`godpowers verify --waive "<reason>"`) records that no
+Other hosts rely on the agent to run the gates. A waiver
+(`godpowers verify --waive "<reason>"`) records that no
 automated check covers the code; with `verify: none` in `STATE.md`, a waived
 check does not block the ship gate and shows as a warning. The full rules, including how records match code, are in the
 [reference](docs/reference.md#gates).
@@ -175,7 +175,7 @@ install does not put `godpowers` on your PATH, so run these as
 
 ```text
 godpowers init [--verify "<cmd>"]       set up .godpowers/
-godpowers status [--json]               stage, evidence freshness, risks, next step
+godpowers status [--json]               stage, evidence freshness, risks, saved next step
 godpowers status --handoff [--json]     saved context, branch, local changes and current evidence
 godpowers verify "<cmd>"                run a check and record it
 godpowers record review|harden|ship --pass|--fail --summary "<text>"
@@ -203,12 +203,8 @@ in code.
 | --- | --- | --- |
 | Commands | 124 | 8 |
 | Agents | 41 | 4 |
-| Prompt text shipped | about 1.35 MB | about 26 KB |
+| Prompt text shipped | about 1.35 MB | about 27 KB |
 | Gates | written instructions | Stop and commit hooks, plus `gate ship` |
-
-If you need the 6.x commands, the unscoped `godpowers@6` package still installs them
-(`npx --package godpowers@6 godpowers`). See
-[Migrating from 6.x](docs/migrating-from-6.md).
 
 ## Compare versions
 
@@ -225,19 +221,11 @@ backlog, use the [A/B harness](docs/ab-eval.md).
   records are backed by an executed command.
 - The evidence chain detects hand edits. It cannot stop someone who rewrites
   the whole file and recomputes every digest.
-- Hooks exist only on Claude Code and Codex.
-
-## Honest status
-
-**Godpowers has no recorded production users.**
-
-That line stays here until it is no longer true. A tool whose purpose is
-refusing to let software claim more than it can prove does not get to make an
-exception for its own marketing. The proof still needed is one real project, on
-a codebase nobody here knows, taken to a shipped result with Godpowers, and the
-same work done without it. If you run the [A/B harness](docs/ab-eval.md), share
-the numbers, especially the ones that make Godpowers look bad, in an issue or a
-discussion.
+- **Godpowers has no recorded production users.** This disclosure stays
+  until that changes.
+- The [published comparison](docs/behavior-eval.md#first-isolated-comparison)
+  covers six small cases on an earlier candidate. It does not establish
+  production performance or measure the prompt hook.
 
 ## More
 
