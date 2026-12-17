@@ -3,10 +3,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const gitTools = require('../lib/git');
-const { git, read, run, stateText, tempDir, v7Repo, write } = require('./helpers');
+const { git, read, run, stateText, tempDir, v7Repo, write, allowSlowGit } = require('./helpers');
+
+test.beforeEach(allowSlowGit);
 
 const LEDGER = '.godpowers/evidence.jsonl';
 const STATE = '.godpowers/STATE.md';
+const NEXT_WARNING = 'The saved STATE.md predates HEAD. Check current code and evidence before following the recorded Next.';
 
 function fixture(t, root) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -66,6 +69,7 @@ test('handoff compares project contents to HEAD and leaves the checkout untouche
   assert.equal(info.recordedNext, 'Old proposed step.');
   assert.deepEqual(info.risks, { critical: 0, high: 1, medium: 0, low: 0 });
   assert.match(info.warnings.join(' '), /package moved/);
+  assert.ok(info.warnings.includes(NEXT_WARNING), 'working code edits do not hide an older saved note');
   assert.deepEqual(info.git, {
     state: 'branch',
     branch: 'handoff-fixture',
@@ -112,10 +116,54 @@ test('handoff compares with the reported commit when HEAD advances during collec
     return head;
   });
 
-  const { git: checkout } = await handoff(root);
+  const { git: checkout, warnings } = await handoff(root);
   assert.notEqual(resolveHead(root), before);
   assert.equal(checkout.head, before);
   assert.deepEqual(checkout.changes, { total: 1, paths: ['staged.txt'] });
+  assert.ok(!warnings.includes(NEXT_WARNING), 'the reported commit updated the saved note');
+});
+
+test('status and handoff warn when a newer commit leaves the saved Next unchanged', async t => {
+  const checkout = fixture(t, v7Repo());
+  const root = `${checkout}/nested`;
+  const saved = stateText({ next: ['Add comma escaping.'] });
+  write(root, STATE, saved);
+  git(checkout, 'add', '--', 'nested');
+  git(checkout, 'commit', '-qm', 'save the plan for a nested project');
+  const fresh = await handoff(root);
+  assert.equal(fresh.recordedNext, 'Add comma escaping.');
+  assert.ok(!fresh.warnings.includes(NEXT_WARNING));
+
+  write(root, 'export.js', 'function escapeComma() {}\n');
+  git(checkout, 'add', '--', 'nested/export.js');
+  git(checkout, 'commit', '-qm', 'private commit subject');
+  const plain = await run(['status'], { cwd: root });
+  assert.equal(plain.code, 0, plain.err);
+  assert.ok(plain.out.includes(NEXT_WARNING));
+  assert.match(plain.out, /^Recorded Next \(context only\): Add comma escaping\.$/m);
+  assert.ok(!plain.out.includes('private commit subject'));
+  const json = await run(['status', '--json'], { cwd: root });
+  assert.equal(json.code, 0, json.err);
+  assert.ok(JSON.parse(json.out).warnings.includes(NEXT_WARNING));
+  assert.ok((await handoff(root)).warnings.includes(NEXT_WARNING));
+  assert.ok((await handoff(root, false)).includes(NEXT_WARNING));
+  assert.equal(read(root, STATE), saved);
+
+  const edited = stateText({ next: ['Cover quotes in CSV.'] });
+  write(root, STATE, edited);
+  const local = await handoff(root);
+  assert.equal(local.recordedNext, 'Cover quotes in CSV.');
+  assert.ok(!local.warnings.includes(NEXT_WARNING));
+});
+
+test('handoff withholds the stale note warning when a comparison would exceed the blob limit', async t => {
+  const root = fixture(t, v7Repo());
+  write(root, STATE, stateText({ next: ['Review the export.'] }) + '\n' + 'a'.repeat(64 * 1024));
+  git(root, 'commit', '-qam', 'save a large note');
+  git(root, 'commit', '--allow-empty', '-qm', 'move past the note');
+  const large = await handoff(root);
+  assert.equal(large.recordedNext, 'Review the export.');
+  assert.ok(!large.warnings.includes(NEXT_WARNING));
 });
 
 test('handoff distinguishes detached, unborn, no Git, and unavailable path maps', async t => {
@@ -135,6 +183,11 @@ test('handoff distinguishes detached, unborn, no Git, and unavailable path maps'
   const noGit = await handoff(empty);
   assert.deepEqual(noGit.git, { state: 'none', branch: null, head: null, changes: null });
   assert.deepEqual(noGit.evidence.current, { check: 'unknown', review: 'unknown', harden: 'unknown', ship: 'unknown' });
+  assert.ok(!noGit.warnings.includes(NEXT_WARNING));
+  const plain = await run(['status'], { cwd: empty });
+  assert.equal(plain.code, 0, plain.err);
+  assert.match(plain.out, /^Recorded Next \(context only\): Run \/god with the goal/m);
+  assert.ok(!plain.out.includes(NEXT_WARNING));
   git(empty, 'init', '-q', '-b', 'first-branch');
   assert.deepEqual((await handoff(empty)).git, {
     state: 'unborn', branch: 'first-branch', head: null, changes: { total: 1, paths: ['new.txt'] }

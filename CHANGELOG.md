@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A `UserPromptSubmit` hook for Claude Code and Codex alerts the agent when
+  the branch, HEAD, target ref or project notes change between prompts on
+  macOS and Linux. After reinstalling, check the new hook in Codex `/hooks`.
 - `godpowers status --handoff [--json]` shows the branch, HEAD, changed paths,
   current evidence and saved next step without writing a handoff file.
 - The repository's [behavioral suite](docs/behavior-eval.md) compares six
@@ -17,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Session briefs and status label Next as a saved suggestion and warn when
+  the last commit left an older state file in place. An explicit catch-up
+  checks whether the work still makes sense before recommending a next step.
 - `/god-status` checks the saved handoff against the checkout. `/god` distinguishes
   a request to catch up from a request to continue. Repairs and performance
   work call for a reproduction or a comparable measurement alongside the

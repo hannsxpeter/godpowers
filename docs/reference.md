@@ -231,8 +231,15 @@ can be out of date. Check recent commits and the working files before
 acting on it. The command does not run tests or update project state.
 
 For a v7 project, `--json` separates the saved suggestion in `recordedNext`
-from observations about the checkout. Outside a v7 project it returns
-only the layout.
+from observations about the checkout. Plain `status --json` calls the
+same suggestion `next`. Outside a v7 project the handoff returns only the
+layout.
+
+Session briefs and both status views warn if the working `STATE.md`
+matches the file in both HEAD and its first parent. At least one commit
+landed without updating the note. Even an unrelated commit can produce
+that signal. The comparison skips notes over 64 KiB and unavailable Git
+objects. With or without a warning, check the saved step against the task.
 
 | Field | Meaning |
 | --- | --- |
@@ -258,6 +265,39 @@ paths from Git before using them in a command.
 Use the handoff locally. It omits raw check output and review notes, but
 state text, branch names and paths can still contain private information.
 For a PR, use `godpowers verdict`.
+
+### Changes between turns
+
+The Codex and Claude Code installs register a `UserPromptSubmit` hook.
+It observes changes on systems with POSIX ownership checks, including
+macOS and Linux. On Windows the command starts and exits silently.
+In a v7 project it compares the following local signals with the last
+observation for the same checkout and session.
+
+- The branch and HEAD commit, including a branch switch at the same commit.
+- The target ref, using the local copy of `origin/HEAD` or local `main`.
+  No fetch runs. Remote changes appear only after a fetch updates the ref.
+- The contents of `STATE.md`, `PLAN.md` and `DECISIONS.md`. For files over
+  64 KiB the hook checks size and timestamps.
+
+Session start or the first prompt establishes a baseline. The first
+successful Git read establishes the ref baseline. When the signals stay
+the same, the hook adds no context. A change gives the agent a short
+reminder to check the current request before resuming. This includes
+changes the agent made itself. The hook does not scan source files, run
+checks or contact a provider. Ask for a catch-up to inspect uncommitted
+work and available PR information.
+
+The hook stores digests in a private temporary directory. If a reboot or
+cleanup removes them, a resumed session starts with a new baseline.
+Ask for a catch-up to reconstruct older work. The hook saves no
+prompt text, branch names or note contents. A missing session ID, unsafe
+storage, a prompt payload over 2 MiB or lack of POSIX ownership checks
+disables that observation. The prompt still proceeds. This advisory is
+independent of the Stop gate and its original baseline. If a hook is
+killed while holding the session lock, advisories can stay silent for
+that session until temporary storage is cleared. A new session has its
+own lock. An explicit catch-up works independently.
 
 ## Per-edit feedback hook
 

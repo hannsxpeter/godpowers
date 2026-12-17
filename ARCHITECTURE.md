@@ -67,7 +67,8 @@ test/                 node:test suites
 | `lint.js` | Structural checks on `.godpowers/` files |
 | `prose.js` | Advisory prose notes for PLAN.md and DECISIONS.md |
 | `status.js` | Status view, session brief and the opt-in handoff comparing the working snapshot with HEAD |
-| `hooks.js` | SessionStart, Stop, and PreToolUse handlers for Claude Code and Codex |
+| `hooks.js` | SessionStart, UserPromptSubmit, Stop, and PreToolUse handlers for Claude Code and Codex |
+| `turn.js` | Local Git reads and per-session change detection for the prompt hook |
 | `context.js` | The AGENTS.md note and removal of 6.x instruction blocks |
 | `init.js` | Project setup and check-command detection |
 | `migrate.js` | 6.x to 7.x migration |
@@ -207,13 +208,18 @@ started still holds the output pipes.
 
 ## Hooks
 
-The installer registers three command hooks. Claude Code gets them in
+The installer registers four command hooks. Claude Code gets them in
 `settings.json`, with an `if` filter so the PreToolUse hook only starts for
 `git commit`. Codex gets them in `hooks.json`. Both hosts send the same JSON on
 stdin.
 
 - **SessionStart** stores the starting snapshot in the temp directory, keyed
-  by project and session, and prints a three-line brief.
+  by project and session, and prints a brief. The brief treats the saved
+  Next as context and warns if the last commit left an older note in place.
+- **UserPromptSubmit** compares a separate, small record of [project
+  changes](docs/reference.md#changes-between-turns) with the previous
+  observation. It sends a short advisory to the agent only on change.
+  It never advances the Stop baseline or reads the conversation history.
 - **Stop** compares the current snapshot with the session's starting one (or
   HEAD). It allows the stop when nothing changed, only documentation changed, or
   a passing or waived record matches the current tree. Otherwise it continues
@@ -235,8 +241,9 @@ declares, without a permission prompt. The reference (docs/reference.md) shows a
 (`godpowers fast --hook`) that users can add to a trusted repository's own
 local settings.
 
-Every hook fails open: an internal error is shown as a system message and never
-blocks the host.
+Every hook fails open. The prompt hook drops unreadable input silently
+to avoid echoing prompt fragments. Other handlers show internal errors
+as system messages.
 
 ## Install
 

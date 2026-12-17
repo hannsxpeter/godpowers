@@ -7,7 +7,7 @@ const { spawn, spawnSync } = require('child_process');
 const cli = require('../lib/cli');
 const evidence = require('../lib/evidence');
 const gitTools = require('../lib/git');
-const { tempDir, write, git, run, stateText, v7Repo } = require('./helpers');
+const { tempDir, write, git, run, stateText, v7Repo, isolateHookFiles } = require('./helpers');
 
 const BIN = path.join(__dirname, '..', 'bin', 'godpowers.js');
 const VERSION = require('../package.json').version;
@@ -169,7 +169,8 @@ test('clean removes 6.x blocks and reports what it did', async () => {
   assert.match((await run(['clean'], { cwd: root })).out, /No Godpowers 6 instruction blocks found/);
 });
 
-test('migrate, budget, and hook through the CLI', async () => {
+test('migrate, budget, and hook through the CLI', async t => {
+  isolateHookFiles(t);
   const legacy = tempDir();
   write(legacy, '.godpowers/state.json', '{"project":{"name":"old"}}');
   const dry = await run(['migrate', '--dry-run'], { cwd: legacy });
@@ -199,6 +200,31 @@ test('the bin script runs as a real process', () => {
   assert.equal(hook.status, 0);
   const bad = spawnSync(process.execPath, [BIN, 'nope'], { encoding: 'utf8' });
   assert.equal(bad.status, 2);
+});
+
+test('the prompt hook skips oversized input without consuming a pending change', t => {
+  if (!process.getuid) return t.skip('requires a private POSIX marker directory');
+  const root = tempDir('gp-prompt-cli-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  write(root, '.godpowers/STATE.md', stateText());
+  function submit(prompt) {
+    const result = spawnSync(process.execPath, [BIN, 'hook', 'user-prompt-submit'], {
+      cwd: root, encoding: 'utf8', timeout: 10000,
+      env: { ...process.env, TMPDIR: root, TMP: root, TEMP: root, GODPOWERS_HOME: root },
+      input: JSON.stringify({ cwd: root, session_id: 'thread', prompt })
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, '');
+    return result.stdout;
+  }
+  assert.equal(submit('start'), '');
+  write(root, '.godpowers/STATE.md', stateText({ stage: 'review' }));
+  assert.equal(submit('x'.repeat(2 * 1024 * 1024)), '');
+  const notice = JSON.parse(submit('resume'));
+  assert.equal(notice.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
+  assert.match(notice.hookSpecificOutput.additionalContext, /state/i);
+  assert.equal(submit('continue'), '');
 });
 
 test('hooks read large and late stdin payloads through the real binary', async () => {

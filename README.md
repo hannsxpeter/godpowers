@@ -80,10 +80,20 @@ reasoning effort explicitly instead of letting a subagent inherit its own.
 
 ## Picking up work
 
-Try `/god-status Catch me up on the CSV fix`. The agent checks the saved
-next step against recent commits, local edits and current evidence. If the
-fix already landed and a new test is sitting untracked, you should hear
-about both. A handoff leaves the files alone.
+Try `/god-status Catch me up on the CSV fix`. The agent compares the saved
+step with recent commits, local edits and current evidence. For an old
+thread, it also checks available PR and target branch information. You get
+a recommendation to continue, revise the approach or retire the task.
+The handoff leaves files, branches and PRs alone.
+
+> Continue with quote handling. Comma escaping already landed. The new
+> quote test is untracked and the project check skips it. Include it in
+> the check before relying on a pass.
+
+On each user prompt, Claude Code and Codex can [flag changes between
+turns](docs/reference.md#changes-between-turns) to the agent. If someone
+switches branches, commits a fix or rewrites the plan, the agent gets a
+short reminder to check what still applies. Unchanged turns stay quiet.
 
 Use `/god Take over the CSV fix` to continue. A repair starts with a
 reproduction. A performance change needs a baseline and a repeat of the

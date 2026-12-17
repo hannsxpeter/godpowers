@@ -32,6 +32,13 @@ Keep eight commands. Add one read-only view to the existing CLI.
 live checkout. The skill compares those facts with the request. Only the
 user's request can turn a catch-up into permission to continue the work.
 
+[Tstack's catch-up skill](https://github.com/t3dotgg/tstack/blob/main/skills/catch-up/SKILL.md)
+asks whether an old task still needs doing. Godpowers uses that question
+in `/god-status`. It recommends retiring work only when the evidence is
+clear. The [prompt hook](reference.md#changes-between-turns) flags changes
+to the thread's assumptions locally. A catch-up never rebases a branch,
+closes a PR or cleans up a workspace.
+
 The same distinction applies to verification. A successful `verify` means
 the declared command passed on these files. A review is a recorded judgment.
 An observed user journey or a benchmark needs its own account of what ran.

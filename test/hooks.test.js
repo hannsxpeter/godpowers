@@ -4,7 +4,9 @@ const fs = require('fs');
 
 const hooks = require('../lib/hooks');
 const evidence = require('../lib/evidence');
-const { tempDir, write, stateText, v7Repo } = require('./helpers');
+const { git, tempDir, write, stateText, v7Repo, isolateHookFiles, allowSlowGit } = require('./helpers');
+
+test.beforeEach(isolateHookFiles);
 
 let counter = 0;
 const sessionId = () => `test-${process.pid}-${Date.now()}-${counter++}`;
@@ -18,7 +20,8 @@ test('session-start prints a brief for 7.x, a hint for 6.x, and nothing elsewher
   const id = sessionId();
   const brief = run('session-start', { cwd: root, session_id: id, source: 'startup' });
   assert.match(brief, /^Godpowers: demo \| stage build \| checks none on current code \| open risks: none/);
-  assert.match(brief, /\nGoal: Ship a demo\.\nNext: Run \/god with the goal/);
+  assert.match(brief, /\nGoal: Ship a demo\.\nRecorded Next \(context only\): Run \/god with the goal/);
+  assert.doesNotMatch(brief, /predates HEAD/);
   const session = hooks.readSession(root, id);
   assert.match(session.baseline.fingerprint, /^[0-9a-f]{64}$/);
   assert.ok(session.baseline.files['src/app.js']);
@@ -29,6 +32,17 @@ test('session-start prints a brief for 7.x, a hint for 6.x, and nothing elsewher
   write(v6, '.godpowers/state.json', '{}');
   assert.match(run('session-start', { cwd: v6, session_id: sessionId() }), /6\.x layout/);
   assert.equal(run('session-start', { cwd: tempDir(), session_id: sessionId() }), null);
+});
+
+test('session-start flags an older saved Next without claiming the step is finished', t => {
+  const root = v7Repo({ next: ['Check the export.'] });
+  const id = sessionId();
+  allowSlowGit(t);
+  write(root, 'src/app.js', 'module.exports = 2;\n');
+  git(root, 'commit', '-qam', 'change the export');
+  const brief = run('session-start', { cwd: root, session_id: id });
+  assert.match(brief, /^Warning: The saved STATE\.md predates HEAD\. Check current code and evidence before following the recorded Next\.$/m);
+  assert.match(brief, /^Recorded Next \(context only\): Check the export\.$/m);
 });
 
 test('stop nudges once per tree, in the shape each host expects', async () => {
