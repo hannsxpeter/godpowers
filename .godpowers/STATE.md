@@ -14,13 +14,13 @@ Keep Godpowers a small, verified core: durable project state, checks bound to ex
 
 ## Now
 - The 7.4.1 candidate adds explicit check commands, isolated Git reads, private session recovery and revision-based lint reminders.
-- Five paired runs on 120,000 tracked files measured median SessionStart at 812 ms on 3813595 and 509 ms on the candidate. All fingerprints matched.
+- Five paired runs on 120,000 tracked files measured median SessionStart at 810 ms on 3813595 and 514 ms on the candidate. All fingerprints matched.
 
 ## Next
-- Check the release gate and native Windows CI before publishing the approved 7.4.1 tag. Verify the registry artifact and both host copies.
+- After main CI passes, publish the approved 7.4.1 tag and verify the registry artifact and both host copies.
 
 ## Risks
-- [ ] low: Confirm native Windows quoting and inherited ACLs in CI. Legacy Claude hook migration passes its four-event fixture.
+- [x] low: Windows CI 50131522628 verified all four events with cmd, Git Bash, PowerShell and Claude argv, plus session ACLs. Legacy Claude migration passed.
 - [x] low: SessionStart now uses a single current snapshot for the baseline and brief.
 - [x] low: Direct commit aliases and revision changes trigger lint reminders.
 - [x] low: Session data can fall back to private storage outside the checkout.
