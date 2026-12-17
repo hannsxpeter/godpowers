@@ -1,7 +1,7 @@
 ---
 godpowers: 7
 project: godpowers
-stage: ship
+stage: done
 verify: npm test
 fast: node scripts/check-text.js
 docs: README.md, CHANGELOG.md, CONTRIBUTING.md, ARCHITECTURE.md, SECURITY.md, INSPIRATION.md, CODE_OF_CONDUCT.md, docs/**
@@ -13,10 +13,11 @@ updated: 2026-12-17
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
-- Preparing 7.4.3 with the GitHub About description in the npm and plugin manifests.
+- Released 7.4.3 on npm and GitHub at 80463c6. The registry and plugin descriptions match GitHub About. The public archive and signed provenance match the tag.
+- Verified the global CLI, Codex and Claude Code on 7.4.3. Both hosts passed all four hook checks.
 
 ## Next
-- Verify the public archive and upgrade both global host installations.
+- No release work remains. Start a new plan for the next change.
 
 ## Risks
 - none

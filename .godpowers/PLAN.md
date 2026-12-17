@@ -10,5 +10,5 @@ Use the same description on GitHub, npm and the Claude Code marketplace. Upgrade
 
 ## Slices
 - [x] 1. (refactor) Align package and plugin metadata.
-- [ ] 2. (behavior) Publish and verify 7.4.3.
-- [ ] 3. (behavior) Upgrade the global CLI and both host installations.
+- [x] 2. (behavior) Publish and verify 7.4.3.
+- [x] 3. (behavior) Upgrade the global CLI and both host installations.
