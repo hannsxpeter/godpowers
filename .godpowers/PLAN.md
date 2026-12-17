@@ -11,4 +11,4 @@ Ship the corrected command examples and preserve both paths of the historical le
 ## Slices
 - [x] 1. (refactor) Archive the older evidence path and validate both histories.
 - [x] 2. (behavior) Check release metadata, installation and corrected commands.
-- [ ] 3. (behavior) Publish 7.4.2 and verify repository cleanup.
+- [x] 3. (behavior) Publish 7.4.2 and verify repository cleanup.
