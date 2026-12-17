@@ -25,9 +25,9 @@ evidence for a particular bug. The article discusses the Cursor workflow
 above and links through its [source list](https://github.com/manjunani/mstack/blob/main/docs/comparison-2026-11.md)
 to [Michael Denyer's port](https://github.com/michael-denyer/pstack-claude).
 
-## What changes in Godpowers
+## What changed in 7.4.0
 
-Keep eight commands. Add one read-only view to the existing CLI.
+Godpowers kept the eight commands and added a read-only view to the CLI.
 [`status --handoff`](reference.md#handoffs) puts saved context beside the
 live checkout. The skill compares those facts with the request. Only the
 user's request can turn a catch-up into permission to continue the work.
@@ -44,7 +44,7 @@ the declared command passed on these files. A review is a recorded judgment.
 An observed user journey or a benchmark needs its own account of what ran.
 If any of those is missing, say which one.
 
-Keep PR watching, browser installation and model selection with the host.
+The host handles PR watching, browser installation and model selection.
 A standing review panel would need evidence of its benefit on Godpowers
 tasks. In the [existing experiment](ab-eval.md), running every stage cost
 about four times as much as the baseline on one task. Both passed the

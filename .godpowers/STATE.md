@@ -13,13 +13,12 @@ updated: 2026-12-17
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
-- PR #106 merged as 4a8d506. Tag v7.4.0 points to 979980f. The package built from that tag passed hook checks on Claude Code and Codex.
-- GitHub Actions run 50100541983 passed verification and stopped at npm with ENEEDAUTH. The registry still lists 7.3.0.
-- The comparison in docs/behavior-eval.md predates the new prompt hook.
+- Tag v7.4.0 at 979980f passed hook checks on Claude Code and Codex. npm still lists 7.3.0 after ENEEDAUTH on run 50100541983.
+- PR #106 merged as 4a8d506. The install and recovery guides on main include follow-up changes outside the tag.
 
 ## Next
-- Confirm the npm trusted publisher for @hxp-tools/godpowers per CONTRIBUTING.md. If 7.4.0 is still absent, rerun the failed job at https://github.com/hannsxpeter/godpowers/actions/runs/50100541983 on the existing tag.
-- Verify latest, test a clean install, then publish the GitHub release with the 7.4.0 changelog and verdict from 979980f.
+- Confirm npm saved the trusted publisher after security-key verification. If 7.4.0 is absent, rerun the failed job on the existing tag.
+- Follow CONTRIBUTING.md to verify the public package and create the GitHub release using the verdict for 979980f.
 
 ## Risks
 - [ ] low: Windows behavior (process-tree kill, argument quoting) is untested

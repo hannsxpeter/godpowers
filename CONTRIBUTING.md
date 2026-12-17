@@ -13,18 +13,22 @@ npm ci
 npm test
 ```
 
-Node.js 18 or newer. There are no production dependencies; `c8` is the only
-dev dependency.
+Use Node.js 18 or newer. The CLI has no production dependencies. The only
+direct development dependency is `c8`. Run `node bin/godpowers.js` with a
+subcommand to exercise your checkout, even if your shell has an older CLI.
 
 ## Before you open a pull request
 
 ```bash
-npm run lint        # JavaScript parses; no em dashes, en dashes, or emoji
-npm test            # every test/*.test.js suite
-npm run coverage    # 90% lines and 75% branches on lib/
-npm run budget      # prompt size of skills and agents
-npm run pack:check  # the npm package contains what an install needs
+npm test
+npm run release:check
 ```
+
+The release check runs lint, coverage, prompt budgets, package checks and
+`npm audit --omit=dev`. Coverage must reach 90% of lines and 75% of
+branches in `lib/`. Run `npm audit` separately to check development tools.
+For documentation changes, check local links and try new commands in a
+temporary checkout with a disposable home directory.
 
 ## Ground rules
 
@@ -59,12 +63,12 @@ Say what changed and why in the body when it is not obvious.
    `package-lock.json`, `.claude-plugin/plugin.json` and
    `.claude-plugin/marketplace.json`. Move the release notes from
    `[Unreleased]` to their dated CHANGELOG entry.
-2. Record `npm test` with `godpowers verify "npm test"` and run
-   `npm run release:check`. `godpowers gate ship` checks the tier of the
-   change since the last tag (low: a check; normal: also a review; high: also
-   a security record), so run it before tagging.
-3. Commit and push `main`.
-4. Tag and push the tag: `git tag v<version> && git push origin v<version>`.
+2. Record `npm test` with `node bin/godpowers.js verify "npm test"` and run
+   `npm run release:check`. Run `node bin/godpowers.js gate ship` before
+   tagging. Check the [risk tier](docs/reference.md#risk-tiers) it reports.
+3. Commit and push `main`. Confirm CI passed on the commit to tag and
+   save `node bin/godpowers.js verdict` for the release notes.
+4. Run `git tag v<version> && git push origin v<version>` on that commit.
    The publish workflow checks the tag against `package.json` and `main`, runs
    the release check again, and publishes with provenance. Never run
    `npm publish` by hand.
@@ -73,22 +77,49 @@ Say what changed and why in the body when it is not obvious.
    `gh release create v<version> --verify-tag --notes-file <file>` using
    the CHANGELOG entry and `godpowers verdict`.
 
-For npm trusted publishing, configure `@hxp-tools/godpowers` for GitHub
-Actions, repository `hannsxpeter/godpowers`, workflow `publish.yml`, no
-environment and direct publishing enabled. Leave the `NPM_TOKEN` repository
-secret unset. The workflow also supports a granular publish token if one
-is configured. If authentication fails, check the package permissions,
-confirm the version is absent from npm and rerun the failed job on the
-original tag.
+### Recover a failed publish
+
+Check the failed step in [Publish to npm](https://github.com/hannsxpeter/godpowers/actions/workflows/publish.yml).
+If the registry rejected the workflow with `ENEEDAUTH`, check the
+[package settings](https://www.npmjs.com/package/@hxp-tools/godpowers/access).
+The trusted publisher must match GitHub Actions, repository
+`hannsxpeter/godpowers`, workflow `publish.yml`, no environment and
+direct publishing enabled. Leave the repository secret `NPM_TOKEN` unset.
+Complete npm's security challenge and confirm the saved connection appears
+on the package page. Signing in alone does not authorize GitHub Actions.
+
+Check `npm view @hxp-tools/godpowers versions --json --prefer-online`.
+If the version is absent and the cause is fixed, rerun the failed job on
+the original tag. If the version is present, verify the artifact before
+creating the GitHub release. Keep the tag in place in both cases.
+
+### Verify the published package
+
+For example, to verify 7.4.0 from a checkout with the tag, compare
+`gitHead` with the tag's commit and `dist.integrity` with the package
+packed from that commit using the workflow's Node and npm versions.
+Check the provenance link and test the public package in a fresh directory.
+
+```bash
+git rev-parse 'v7.4.0^{commit}'
+npm view @hxp-tools/godpowers@7.4.0 version gitHead dist.integrity dist.attestations.url --json
+npm view @hxp-tools/godpowers@latest version --prefer-online
+(
+  set -eu
+  cd "$(mktemp -d)"
+  npm install --ignore-scripts --no-audit --no-fund @hxp-tools/godpowers@7.4.0
+  ./node_modules/.bin/godpowers --version
+)
+```
+
+### Roll back both global hosts from 7.4.0
 
 To roll back a host installation, back up the settings and remove the
 current hooks with the current installer before installing the previous
 version. The 7.3.0 installer cannot remove the new prompt hook.
 
-#### Roll back both global hosts from 7.4.0
-
 ```bash
-npx -y @hxp-tools/godpowers@7.4.0 --claude --codex --global --uninstall
+node "$HOME/.codex/godpowers/bin/godpowers.js" --claude --codex --global --uninstall
 npx -y @hxp-tools/godpowers@7.3.0 --claude --codex --global
 npx -y @hxp-tools/godpowers@7.3.0 doctor
 ```

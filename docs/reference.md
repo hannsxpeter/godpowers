@@ -1,8 +1,68 @@
 # Reference
 
-The full detail behind the README: project files, how the gates decide, risk
-tiers, every CLI command, and the limits. For a short tour, start with the
-[README](../README.md).
+For a short tour, start with the [README](../README.md). See
+[handoffs](#handoffs) for the read-only report and
+[changes between turns](#changes-between-turns) for automatic reminders.
+
+## Installation
+
+The [quick start](../README.md#install) installs skills, agents and hooks.
+Run the same installer again to upgrade an existing 7.x host. A global npm
+CLI upgrade alone leaves the host copies unchanged. For older installs,
+follow the [6.x migration guide](migrating-from-6.md).
+
+Use `doctor` to compare the running CLI version with each installed host.
+The nine skills are the eight commands and one shared skill. From 7.4.0,
+the four hook events are `SessionStart`, `UserPromptSubmit`, `PreToolUse`
+and `Stop`. Check trust separately in Codex with `/hooks`. The CLI can
+report registration even when a hook still needs approval.
+
+### Install from a tag
+
+To use a specific release before it reaches npm, clone its tag into a
+new directory. These commands install 7.4.0 for both hosts and check the
+result. The installer runs directly from source with Node.js 18 or later.
+
+```bash
+git clone --depth 1 --branch v7.4.0 https://github.com/hannsxpeter/godpowers.git godpowers-7.4.0
+cd godpowers-7.4.0
+node bin/godpowers.js --version
+node bin/godpowers.js --claude --codex --global
+node bin/godpowers.js doctor
+```
+
+For a terminal handoff from another project, use the installed copy.
+These examples assume the default global installation paths.
+Run one of these commands from that project's directory.
+
+```bash
+node "$HOME/.codex/godpowers/bin/godpowers.js" status --handoff
+node "$HOME/.claude/godpowers/bin/godpowers.js" status --handoff
+```
+
+### Claude Code plugin
+
+Choose one installation method per host to avoid running hooks twice.
+The Claude Code plugin uses namespaced commands such as `/godpowers:god`.
+
+```text
+/plugin marketplace add hannsxpeter/godpowers
+/plugin install godpowers@godpowers
+```
+
+### Remove a host installation
+
+For a global CLI-based install, run the installed version's uninstaller
+before switching to an older release. Use only the line for the host you
+want to remove. For plugin installs, use Claude Code's plugin manager.
+
+```bash
+node "$HOME/.codex/godpowers/bin/godpowers.js" --codex --global --uninstall
+node "$HOME/.claude/godpowers/bin/godpowers.js" --claude --global --uninstall
+```
+
+See the [rollback steps](../CONTRIBUTING.md#roll-back-both-global-hosts-from-740)
+for a downgrade across both hosts.
 
 ## Project files
 
@@ -224,7 +284,8 @@ deliberate change.
 
 ### Handoffs
 
-Run `godpowers status --handoff` to pick up a task in another session.
+Run `godpowers status --handoff` with 7.4.0 or later to inspect a task
+before picking it up in another session.
 The report combines the first lines of Goal, Now and Next with the current
 branch, HEAD, local changes, evidence and risk counts. The saved next step
 can be out of date. Check recent commits and the working files before
@@ -240,6 +301,12 @@ matches the file in both HEAD and its first parent. At least one commit
 landed without updating the note. Even an unrelated commit can produce
 that signal. The comparison skips notes over 64 KiB and unavailable Git
 objects. With or without a warning, check the saved step against the task.
+
+If the saved step says to merge a PR, check whether it already landed on
+the target branch. If the PR merged but publishing failed, save the failed
+run and the remaining action in `STATE.md` when authorized to update the
+handoff. A read-only catch-up should report that discrepancy and leave the
+notes alone. Each Git worktree has its own copy of the notes.
 
 | Field | Meaning |
 | --- | --- |
@@ -345,10 +412,10 @@ quickly belongs in `verify`, not in a per-edit hook.
 
 ## Measure it yourself
 
-Whether a workflow tool helps your models is an empirical question, so the
-repository ships an A/B harness. It runs the same tasks with and without
-Godpowers in separate git worktrees and records tokens, cost, time, verify
-results, and diff size. See [ab-eval.md](ab-eval.md).
+The [behavioral suite](behavior-eval.md) compares two versions on six
+tasks. The [A/B harness](ab-eval.md) compares work with and without
+Godpowers in separate Git worktrees. It records tokens, cost, time,
+verification results and diff size.
 
 ## Limits
 
@@ -359,4 +426,5 @@ results, and diff size. See [ab-eval.md](ab-eval.md).
   the whole file and recomputes every digest.
 - Hooks exist only on Claude Code and Codex. On other hosts the gates are
   instructions.
-- Godpowers has no recorded production users yet. See [Honest status](../README.md#honest-status).
+- See [limits of the published results](../README.md#limits) for what the
+  comparisons cover and the current production usage disclosure.

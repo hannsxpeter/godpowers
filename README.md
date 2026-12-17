@@ -6,45 +6,60 @@
 [![CI](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml/badge.svg)](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Godpowers turns shipping with an AI coding agent into a quest with rules. The
-model does the planning and the coding. Godpowers adds the four things a model
-cannot do for itself: project memory on disk that survives sessions and tools,
-a record of which checks really ran against which code, an independent
-reviewer in a fresh context, and gates that code enforces through Claude Code
-and Codex hooks. Nothing counts as done until the evidence says so.
+Godpowers helps coding agents pick up unfinished work and verify what they
+ship. It keeps project notes in Git and records which checks passed on which
+files. In Claude Code and Codex, hooks flag changes between turns and ask
+for missing checks before the agent stops.
 
-The 8 commands and 4 agents share about 6,800 tokens of instructions.
-About 600 tokens load per session. Run `godpowers budget` for the current estimate.
+## Install
 
-## Press start
+Use Node.js 18 or later. To install the latest npm release for both hosts,
+run these commands in a terminal. Omit either host flag for a single host.
 
 ```bash
-npx @hxp-tools/godpowers --claude --global
+npm view @hxp-tools/godpowers@latest version
+npx -y @hxp-tools/godpowers@latest --claude --codex --global
+npx -y @hxp-tools/godpowers@latest doctor
 ```
 
-The npm package is `@hxp-tools/godpowers`. The command is still `godpowers`.
-If an older command runs, follow the [upgrade steps](docs/migrating-from-6.md#1-reinstall).
+**The `--handoff` flag and per-turn notices require 7.4.0 or later.** If npm still
+reports an older version, use the [tagged source](docs/reference.md#install-from-a-tag)
+for those features. If a different `godpowers` runs in your shell, see the
+[upgrade steps](docs/migrating-from-6.md#1-reinstall).
 
-Then, in your repository, run `/god-init`, and ask `/god` for what you want.
-`/god` with no goal tells you where you stand and the next step.
+In Codex, open `/hooks` to review and trust the new hooks. In a new project,
+run `/god-init` once. In an existing Godpowers project, start with `/god`
+to see where you stand.
 
-Use `--codex` for Codex, `--claude --codex` for both, or `--all` for every
-supported host. Claude Code and Codex get the hooks; Cursor, Windsurf, Gemini
-CLI, OpenCode, Copilot, and the other hosts get the skills and agents only.
-`--local` installs into the current directory instead of your home directory.
-Codex runs new hooks only after you trust them: open `/hooks` once after
-installing.
+Use `--local` for a project install or `--all` for every supported host.
+Hosts other than Claude Code and Codex get the skills and agents only.
+The [installation guide](docs/reference.md#installation) covers upgrades,
+the Claude Code plugin and removal.
 
-Claude Code can also install Godpowers as a plugin (commands are namespaced,
-for example `/godpowers:god`):
+## Picking up work
 
-```text
-/plugin marketplace add hannsxpeter/godpowers
-/plugin install godpowers@godpowers
-```
+The first and last examples run inside your coding agent. For the
+terminal example, use the [CLI](#cli-at-a-glance) or the
+[installed host copy](docs/reference.md#install-from-a-tag).
 
-Pick one install method per host; installing both runs the hooks twice.
-Uninstall with `npx @hxp-tools/godpowers --claude --uninstall`.
+| What you want | What to run | What happens |
+| --- | --- | --- |
+| Check an old thread | `/god-status Catch me up on the CSV fix` | The agent checks recent commits, local edits, evidence and available PR information. It recommends continuing, revising or retiring the task without changing it. |
+| Inspect the checkout from a terminal | `godpowers status --handoff` | The CLI shows the saved next step alongside the branch, commit, changed files and checks. Add `--json` for scripts. |
+| Resume work | `/god Take over the CSV fix` | The agent reconciles the plan with the checkout before editing. Repairs start with a reproduction. Performance work starts with a baseline. |
+
+For example, a saved note might still say to implement comma escaping.
+A catch-up can spot the commit that finished it and point out the next gap.
+
+> Comma escaping already landed. Quote handling is unfinished. The new
+> quote test is untracked and the project check skips it. Include it in
+> the check before relying on a pass.
+
+On macOS and Linux, Claude Code and Codex [check for changes between
+turns](docs/reference.md#changes-between-turns). A branch switch, new commit,
+updated local target ref or changed project note prompts a short reminder.
+Unchanged turns stay quiet. Ask for a catch-up to check uncommitted source
+edits or PR activity.
 
 ## The quest map
 
@@ -52,13 +67,9 @@ Uninstall with `npx @hxp-tools/godpowers --claude --uninstall`.
   <img src="https://raw.githubusercontent.com/hannsxpeter/godpowers/main/docs/assets/quest-map.svg" alt="Quest map: init, plan, build, review, harden, then the ship gate as the final boss." width="100%">
 </p>
 
-Every project walks the same road: **init, plan, build, review, harden, ship**.
-`/god` picks the smallest route that does the job well. A question gets an
-answer. A small change gets made and verified. A feature gets built and
-independently reviewed. It writes a plan only when your request does not
-already list the requirements, adds a security pass only when the change
-touches a trust boundary (auth, secrets, untrusted input, money, deleting
-data), and ships only when you ask.
+`/god` picks the steps the task needs. It can answer a question directly,
+verify a small fix or take a feature through an independent review. It adds
+a security pass for sensitive changes and ships only when you ask.
 
 ## Your powers
 
@@ -73,32 +84,10 @@ data), and ships only when you ask.
 | `/god-ship` | Pass the ship gate, then deploy, verify health, record |
 | `/god-status` | Check progress or get a read-only handoff for the next session |
 
-Four optional agents back the powers: `god-planner`, `god-executor`,
-`god-reviewer`, and `god-security-auditor`. The skills never require them; the
-agent running a skill decides whether to delegate, and passes the model and
-reasoning effort explicitly instead of letting a subagent inherit its own.
-
-## Picking up work
-
-Try `/god-status Catch me up on the CSV fix`. The agent compares the saved
-step with recent commits, local edits and current evidence. For an old
-thread, it also checks available PR and target branch information. You get
-a recommendation to continue, revise the approach or retire the task.
-The handoff leaves files, branches and PRs alone.
-
-> Continue with quote handling. Comma escaping already landed. The new
-> quote test is untracked and the project check skips it. Include it in
-> the check before relying on a pass.
-
-On macOS and Linux, Claude Code and Codex [check for changes between
-turns](docs/reference.md#changes-between-turns). A branch switch, new
-commit, updated target ref or change to project notes gives the agent a
-short reminder to check what still applies. Unchanged turns stay quiet.
-
-Use `/god Take over the CSV fix` to continue. A repair starts with a
-reproduction. A performance change needs a baseline and a repeat of the
-same workload. The agent reports what it observed separately from the
-project check, including any part it could not exercise.
+The four optional agents are `god-planner`, `god-executor`, `god-reviewer`
+and `god-security-auditor`. The calling agent sets the model and reasoning
+effort when delegating. The eight commands and four agents share about
+6,800 tokens of instructions. About 600 tokens load per session.
 
 ## Achievements
 
@@ -122,14 +111,10 @@ again if the code returns to the fingerprint it was recorded on.
 | Hardened | `/god-harden` records a passing security pass |
 | Shipped | `/god-ship` passes the ship gate and records the release |
 
-Only Verified is backed by an executed command. Reviewed, Hardened, and
-Shipped are attestations the CLI binds to the exact code; see
-[Limits](#limits).
+## The ship gate
 
-## The final boss: the ship gate
-
-`godpowers gate ship` is the boss, and it only falls to recorded evidence. How
-much you need depends on the risk of the change since the latest `v*` tag:
+`godpowers gate ship` checks the evidence required by the risk of the
+change since the [base release](docs/reference.md#gates).
 
 | Risk tier | Covers | To pass the gate |
 | --- | --- | --- |
@@ -137,9 +122,8 @@ much you need depends on the risk of the change since the latest `v*` tag:
 | Normal | Everything else | A passing check and a passing review |
 | High | Sign-in and authorization, sessions, crypto, secrets, migrations, payments, CI, Docker, Terraform, Kubernetes, deploy folders, or a path matching your `risk:` globs | A passing check, a review, and a security record |
 
-An open critical risk always blocks. With no tag and no `--base` there is
-nothing to compare, so the tier is high. Two hooks guard the road before the
-boss:
+An open critical risk always blocks. Without a tag or an explicit `--base`,
+the tier is high. Two hooks also run during development.
 
 - **Stop hook.** If a session ends a turn after changing code and there is
   neither a passing run of your declared check nor a recorded waiver for the

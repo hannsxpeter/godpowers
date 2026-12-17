@@ -8,9 +8,14 @@ moves and how.
 ## 1. Reinstall
 
 The npm package is `@hxp-tools/godpowers`. The old unscoped package stops
-at 6.3.0. If `npm ls -g godpowers` shows the old global CLI, remove it
-with `npm uninstall -g godpowers` before installing the scoped CLI with
-`npm install -g @hxp-tools/godpowers`. Both use the same command name.
+at 6.3.0. Both provide a command named `godpowers`. On macOS and Linux,
+use `type -a godpowers` to find copies in different directories. Run
+`npm prefix -g` to see which installation your current npm manages.
+
+If `npm ls -g godpowers` shows the old global CLI, remove that package
+with `npm uninstall -g godpowers`. Install the scoped CLI with
+`npm install -g @hxp-tools/godpowers` if you want the terminal command.
+Run the host installer separately.
 
 ```bash
 npx -y @hxp-tools/godpowers@7 --claude --codex --global
@@ -27,8 +32,9 @@ Check the result:
 npx -y @hxp-tools/godpowers@7 doctor
 ```
 
-In Codex, open `/hooks`. Review and trust the Godpowers entries for
-`SessionStart`, `UserPromptSubmit`, `Stop` and `PreToolUse`.
+In Codex, open `/hooks` to review and trust the Godpowers entries.
+The `UserPromptSubmit` hook requires 7.4.0 or later. If the host versions
+differ from the version you intended, see [installation](reference.md#installation).
 
 ## 2. Migrate each project
 
