@@ -88,6 +88,98 @@ test('install and uninstall through the CLI', async () => {
   assert.match(all.out, /Pi: 9 skills/);
 });
 
+test('local installer validates each host before changing the project', async t => {
+  const root = tempDir('gp-local-scope-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const project = path.join(root, 'project');
+  const outside = path.join(root, 'outside');
+  const settings = '{"hooks":{}}';
+  write(outside, 'hooks.json', settings);
+  write(outside, 'skills/god-old/SKILL.md', 'existing skill');
+  const links = [
+    ['.codex', outside],
+    ['.codex/hooks.json', path.join(outside, 'hooks.json')],
+    ['.codex/skills', path.join(outside, 'skills')],
+    ['.agents', path.join(root, 'missing')],
+    ['.agents/skills', path.join(outside, 'skills')],
+    ['.codex/agents', path.join(outside, 'skills')],
+    ['.claude/hooks', path.join(outside, 'skills')],
+    ['.cursor/rules', path.join(outside, 'skills')]
+  ];
+  for (const [relative, dest] of links) {
+    const target = path.join(project, relative);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.symlinkSync(dest, target);
+    for (const flags of [['--codex', '--claude', '--cursor'], ['--codex', '--claude', '--cursor', '--uninstall']]) {
+      const result = await run([...flags, '--local'], { cwd: project });
+      assert.match(result.err, /local install.*symbolic link/i, relative);
+      assert.equal(result.code, 2, relative);
+      assert.equal(fs.readFileSync(path.join(outside, 'hooks.json'), 'utf8'), settings);
+      assert.equal(fs.readFileSync(path.join(outside, 'skills/god-old/SKILL.md'), 'utf8'), 'existing skill');
+      assert.equal(fs.existsSync(path.join(project, '.claude/godpowers')), false);
+    }
+    fs.rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test('install and uninstall reject conflicting scope flags before writing', async t => {
+  const root = tempDir('gp-conflicting-scope-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const home = path.join(root, 'home');
+  const cwd = path.join(root, 'project');
+  const scopes = [home, cwd];
+  for (const scope of scopes) write(scope, '.cursor/rules/god-existing.md', 'existing skill');
+  for (const flags of [[], ['--uninstall']]) {
+    const result = await run(['--cursor', '--local', '--global', ...flags], { cwd, env: { HOME: home, USERPROFILE: home } });
+    assert.equal(result.code, 2);
+    assert.match(result.err, /choose either --local or --global/);
+    for (const scope of scopes) {
+      assert.deepEqual(fs.readdirSync(path.join(scope, '.cursor/rules')), ['god-existing.md']);
+      assert.equal(fs.readFileSync(path.join(scope, '.cursor/rules/god-existing.md'), 'utf8'), 'existing skill');
+    }
+  }
+});
+
+test('local installer refuses incorrect host directory and settings file types before writing', async t => {
+  const root = tempDir('gp-incorrect-path-type-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const cases = [
+    ['host-file', '.claude', /local install requires a directory: .*\.claude/],
+    ['settings-dir', '.claude/settings.json/existing', /local install requires a regular file: .*settings\.json/]
+  ];
+  for (const [name, relative, error] of cases) {
+    const cwd = path.join(root, name);
+    write(cwd, relative, 'existing settings');
+    write(cwd, '.agents/skills/god-existing/SKILL.md', 'existing skill');
+    for (const flags of [[], ['--uninstall']]) {
+      const result = await run(['--codex', '--claude', '--local', ...flags], { cwd });
+      assert.equal(result.code, 2);
+      assert.match(result.err, error);
+      assert.deepEqual(fs.readdirSync(cwd).sort(), ['.agents', '.claude']);
+      assert.deepEqual(fs.readdirSync(path.join(cwd, '.agents/skills')), ['god-existing']);
+      assert.equal(fs.readFileSync(path.join(cwd, '.agents/skills/god-existing/SKILL.md'), 'utf8'), 'existing skill');
+      assert.equal(fs.readFileSync(path.join(cwd, relative), 'utf8'), 'existing settings');
+      if (name === 'settings-dir') {
+        assert.deepEqual(fs.readdirSync(path.join(cwd, '.claude')), ['settings.json']);
+        assert.deepEqual(fs.readdirSync(path.join(cwd, '.claude/settings.json')), ['existing']);
+      }
+    }
+  }
+});
+
+test('global install and uninstall require an absolute home directory', async t => {
+  const cwd = tempDir('gp-home-validation-');
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  for (const home of ['', 'relative-home', path.parse(cwd).root]) {
+    for (const flags of [[], ['--uninstall']]) {
+      const result = await run(['--cursor', '--global', ...flags], { cwd, env: { HOME: home, USERPROFILE: home } });
+      assert.equal(result.code, 2);
+      assert.match(result.err, /home directory must be an absolute path other than/);
+      assert.deepEqual(fs.readdirSync(cwd), []);
+    }
+  }
+});
+
 test('init, status, lint, and doctor on a new project', async () => {
   const root = tempDir();
   write(root, 'package.json', '{"scripts":{"test":"node -e 0"}}');

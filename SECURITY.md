@@ -29,25 +29,31 @@ Knowing this helps you judge the risks.
 - **The installer** writes skill and agent files into your AI tool's config
   directory, copies the CLI to `<config>/godpowers/`, and merges four hook
   entries into `~/.claude/settings.json` or `~/.codex/hooks.json`. It only
-  changes entries it owns, writes through symlinks, keeps file permissions,
-  and refuses a settings file that is not valid JSON. Uninstall removes exactly
-  those entries.
+  changes entries it owns and preserves settings permissions. Global installs
+  support symlinked settings. Local install and uninstall refuse to traverse
+  links under the project. Use a trusted checkout and keep other processes
+  from replacing directories while the installer runs.
 - **Hook commands** run `node <config>/godpowers/bin/godpowers.js hook <event>`.
+  Local and plugin hooks require [Claude Code 2.1.139 or later](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md#21139)
+  to pass the script path directly as an argument.
   Godpowers makes no network requests from these handlers. Local Git
-  configuration can still invoke helpers during a snapshot. Internal errors
+  configuration can still invoke clean filters during a snapshot. Godpowers
+  disables the Git filesystem monitor. Internal errors
   let the turn proceed. The gates block only on a confirmed finding.
 - **Session and gate hooks** run at session start, at the end of a turn
   and before a commit. They read project files and local Git data. The
   starting snapshot and verification reminders live in a temporary session
-  file (mode 0600, pruned after a week).
+  file, pruned after a week. On POSIX, Godpowers checks ownership, private
+  directory and file modes, and link counts before using session data. Unsafe
+  storage can prevent reminders. Treat hooks as guidance when enforcing policy.
 - **The [prompt hook](docs/reference.md#changes-between-turns)** compares
   local Git refs and project notes on systems with POSIX ownership checks.
   It stores digests in a separate private temporary directory and never
   saves prompt text. A failure leaves the prompt unblocked.
-- **`godpowers verify "<command>"`** runs the command you or your agent give it,
-  through your shell, in the project directory. It has the same power as typing
-  the command yourself. Treat verify commands like any other command an agent
-  proposes.
+- **`verify` and `fast`** run shell commands with your permissions. Inspect
+  the project commands in `.godpowers/STATE.md` and the scripts they call
+  before running them. The four installed hooks never invoke these checks.
+  Only enable the optional `fast --hook` in projects you trust.
 - **The evidence ledger** stores the last 3,000 characters of each check's
   output. Common secret shapes (GitHub, OpenAI, Stripe, Slack, AWS, and npm
   tokens, JWTs, private keys, credentials in URLs, bearer headers, and

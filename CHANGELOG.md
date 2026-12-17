@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Local installs and removals refuse to traverse symlinks. Passing
+  `--local` and `--global` together now returns an error.
+- Hook commands keep script paths literal. Local and plugin installs
+  use the `args` field introduced in Claude Code 2.1.139.
+- Session hooks check private storage and write snapshots atomically.
+  Git snapshots disable the filesystem monitor.
+- Updated the development coverage dependencies and included them in
+  the release audit. Only the isolated publishing job can request an npm
+  publishing identity.
+
 ## [7.4.0] - 2026-12-17
 
 ### Added

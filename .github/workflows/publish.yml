@@ -6,14 +6,13 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: publish-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  publish:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,15 +23,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
-
-      - name: Install dependencies
-        run: npm ci --no-audit --no-fund
-
-      # npm 11.5.1 or newer can publish through npm Trusted Publishing (OIDC),
-      # so no long-lived token is needed once it is configured on npmjs.com.
-      - name: Use an npm that supports trusted publishing
-        run: npm install -g npm@11 && npm --version
 
       - name: Verify release identity
         shell: bash
@@ -52,8 +42,32 @@ jobs:
             exit 1
           fi
 
+      - name: Install development dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
       - name: Release check
         run: npm run release:check
+
+  # Start from the same commit on a fresh runner. No test code, development
+  # dependencies or artifacts from the check job get a publishing identity.
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Install npm for trusted publishing
+        run: npm install -g npm@11.21.3 --ignore-scripts --no-audit --no-fund && npm --version
 
       - name: Publish
         shell: bash
@@ -65,8 +79,4 @@ jobs:
             echo "${name}@${version} is already published."
             exit 1
           fi
-          npm publish --provenance --access public
-        env:
-          # Empty when the NPM_TOKEN secret is removed; npm then uses trusted
-          # publishing through the id-token permission above.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          npm publish --provenance --access public --ignore-scripts

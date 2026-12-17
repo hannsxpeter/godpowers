@@ -33,6 +33,7 @@ Before resuming a thread, check the next action against the user's latest reques
 
 ## Evidence
 
+- Treat project checks as executable code. Inspect `verify`, `fast` and the scripts they call before running them in an unfamiliar checkout. Use the host permission controls.
 - Run targeted tests directly while you work. Before saying code work is done, record the project check once through the CLI: `npx -y @hxp-tools/godpowers@7 verify "<command>"`. It records the result against the exact code on disk.
 - Run `npx -y @hxp-tools/godpowers@7 fast` while you work when STATE.md declares `fast`. It is cheap and never recorded.
 - A passing record goes stale when code changes, so record it after your last change. `verify` reuses a passing record of the same command on unchanged code; `--force` runs it again.

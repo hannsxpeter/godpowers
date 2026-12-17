@@ -20,7 +20,7 @@ AI coding tools. `ARCHITECTURE.md` maps the modules.
 - For the behavioral suite, run `node --test test/behavior-*.test.js` and
   `npm run eval:behavior` offline. Live trials use the signed-in plan.
 - **Full** checks are `npm test` and `npm run release:check` (lint, coverage,
-  prompt budget, package check and production dependency audit).
+  prompt budget, package check and dependency audit including development tools).
 
 Use `node bin/godpowers.js status --handoff` to exercise this checkout.
 An older global `godpowers` can shadow the npm command inside this repository.

@@ -13,7 +13,7 @@ const SRC = path.join(__dirname, '..');
 const SKILLS = ['god', 'god-build', 'god-harden', 'god-init', 'god-plan', 'god-review', 'god-ship', 'god-status', 'godpowers'];
 const AGENTS = ['god-executor', 'god-planner', 'god-reviewer', 'god-security-auditor'];
 const json = (base, rel) => JSON.parse(read(base, rel));
-const ownCommands = hooks => Object.values(hooks).flat().flatMap(g => g.hooks).map(h => h.command).filter(c => c.includes('godpowers.js'));
+const ownCommands = hooks => Object.values(hooks).flat().flatMap(group => group.hooks).filter(install.isOwnHook);
 
 /** A home directory that looks like a Godpowers 6 user with other tools installed. */
 function legacyHome() {
@@ -121,10 +121,27 @@ test('flat hosts get markdown files and no hooks; local installs use project-rel
   assert.equal(fs.existsSync(path.join(base, '.cursor/godpowers')), false);
   const project = tempDir('gp-local-');
   install.install('claude', { srcDir: SRC, base: project, local: true });
-  assert.equal(json(project, '.claude/settings.json').hooks.Stop[0].hooks[0].command, 'node "${CLAUDE_PROJECT_DIR}/.claude/godpowers/bin/godpowers.js" hook stop');
+  const legacy = json(project, '.claude/settings.json');
+  const stop = {
+    type: 'command',
+    command: 'node',
+    args: ['${CLAUDE_PROJECT_DIR}/.claude/godpowers/bin/godpowers.js', 'hook', 'stop'],
+    timeout: 120
+  };
+  assert.deepEqual(legacy.hooks.Stop, [{ hooks: [stop] }]);
+  legacy.hooks.Stop[0].hooks[0] = {
+    type: 'command',
+    command: 'node "${CLAUDE_PROJECT_DIR}/.claude/godpowers/bin/godpowers.js" hook stop',
+    timeout: 120
+  };
+  write(project, '.claude/settings.json', JSON.stringify(legacy));
+  install.install('claude', { srcDir: SRC, base: project, local: true });
+  assert.deepEqual(json(project, '.claude/settings.json').hooks.Stop, [{ hooks: [stop] }]);
   assert.ok(read(project, '.claude/skills/god/SKILL.md').includes('node ".claude/godpowers/bin/godpowers.js"'));
   install.install('codex', { srcDir: SRC, base: project, local: true });
   assert.equal(json(project, '.codex/hooks.json').hooks.Stop[0].hooks[0].command, `node "${path.join(project, '.codex/godpowers/bin/godpowers.js')}" hook stop`);
+  install.uninstall('claude', { base: project, local: true });
+  assert.deepEqual(json(project, '.claude/settings.json'), {});
   assert.throws(() => install.install('nope', { srcDir: SRC, base }), /unknown runtime/);
   assert.throws(() => install.uninstall('nope', { base }), /unknown runtime/);
 });
@@ -247,16 +264,12 @@ test('a bad hooks shape stops the install before anything changes', () => {
 
 test('the plugin hooks.json matches what the installer registers', () => {
   const plugin = JSON.parse(fs.readFileSync(path.join(SRC, 'hooks/hooks.json'), 'utf8')).hooks;
-  const groups = install.hookGroups(resolveRuntime('claude', { base: '/h' }));
+  const groups = install.hookGroups(resolveRuntime('claude', { base: '/h' }), { local: true });
   assert.deepEqual(Object.keys(plugin).sort(), Object.keys(groups).sort());
-  for (const event of Object.keys(groups)) {
-    const a = plugin[event][0];
-    const b = groups[event][0];
-    assert.equal(a.matcher, b.matcher, event);
-    assert.equal(a.hooks[0].timeout, b.hooks[0].timeout, event);
-    assert.equal(a.hooks[0].if, b.hooks[0].if, event);
-    assert.equal(a.hooks[0].command.split(' hook ')[1], b.hooks[0].command.split(' hook ')[1], event);
-    assert.match(a.hooks[0].command, /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/godpowers\.js" hook /);
+  for (const [event, [group]] of Object.entries(groups)) {
+    const [hook] = group.hooks;
+    const args = ['${CLAUDE_PLUGIN_ROOT}/bin/godpowers.js', ...hook.args.slice(1)];
+    assert.deepEqual(plugin[event], [{ ...group, hooks: [{ ...hook, args }] }], event);
   }
 });
 
@@ -405,6 +418,51 @@ test('staging folders left by a killed install are swept by the next install and
   write(base, '.claude/.godpowers-new-killed/lib/x.js', 'left by a killed install');
   install.uninstall('claude', { base });
   assert.equal(fs.existsSync(path.join(base, '.claude/.godpowers-new-killed')), false);
+});
+
+test('installed commands preserve literal shell characters in executable paths', { skip: process.platform === 'win32' }, t => {
+  const root = tempDir('gp-command-path-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = path.join(root, 'space $() ` " ' + String.fromCharCode(92));
+  install.install('codex', { srcDir: SRC, base });
+  const settings = json(base, '.codex/hooks.json');
+  const stop = settings.hooks.Stop[0].hooks[0];
+  const probe = spawnSync(process.execPath, ['-e', 'console.log(require(process.argv[1]).cliCommand())', path.join(base, '.codex/godpowers/lib/paths.js')], { encoding: 'utf8', timeout: 5000 });
+  assert.equal(probe.status, 0, probe.stderr);
+  const command = probe.stdout.trim();
+  assert.ok(command.startsWith('node '));
+  assert.equal(stop.command, command + ' hook stop');
+  assert.ok(read(base, '.agents/skills/god/SKILL.md').includes(command));
+  const version = spawnSync('/bin/sh', ['-c', command + ' --version'], {
+    cwd: base,
+    env: { HOME: root, PATH: path.dirname(process.execPath) },
+    encoding: 'utf8',
+    timeout: 5000
+  });
+  assert.equal(version.status, 0, version.stderr);
+  assert.equal(version.stdout.trim(), json(base, '.codex/godpowers/package.json').version);
+  install.install('codex', { srcDir: SRC, base });
+  assert.deepEqual(json(base, '.codex/hooks.json'), settings);
+  install.uninstall('codex', { base });
+  assert.deepEqual(json(base, '.codex/hooks.json'), {});
+});
+
+test('copied runtime code removes source write permissions for other users', t => {
+  const src = sourceTree();
+  t.after(() => fs.rmSync(path.dirname(path.dirname(src)), { recursive: true, force: true }));
+  const base = tempDir('gp-runtime-permissions-');
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  for (const name of ['lib/install.js', 'package.json']) fs.chmodSync(path.join(src, name), 0o777);
+  const previous = process.umask(0o002);
+  try {
+    install.install('claude', { srcDir: src, base });
+    for (const name of ['lib/install.js', 'package.json']) {
+      assert.equal(fs.statSync(path.join(base, '.claude/godpowers', name)).mode & 0o777, 0o644);
+    }
+    assert.equal(fs.statSync(path.join(base, '.claude/godpowers')).mode & 0o777, 0o755);
+  } finally {
+    process.umask(previous);
+  }
 });
 
 test('the runtime copy folder follows the umask, and settings keep their mode under any umask', () => {

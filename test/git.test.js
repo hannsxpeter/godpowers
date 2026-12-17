@@ -8,6 +8,16 @@ const { spawnSync } = require('child_process');
 
 const { tempDir, write, git, gitRepo } = require('./helpers');
 
+test('Git reads override repository fsmonitor without editing the configuration', t => {
+  const root = gitRepo();
+  t.after(() => fs.rmSync(root, { recursive: true }));
+  git(root, 'config', 'core.fsmonitor', 'unused-monitor');
+  const result = gitTools.git(root, ['config', '--get', 'core.fsmonitor']);
+  assert.equal(result.ok, true, result.stderr);
+  assert.equal(result.stdout.trim(), 'false');
+  assert.equal(git(root, 'config', '--local', '--get', 'core.fsmonitor'), 'unused-monitor');
+});
+
 test('fingerprint matches HEAD on a clean tree and survives a commit of the same content', () => {
   const root = gitRepo();
   const clean = gitTools.treeFingerprint(root);
