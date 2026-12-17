@@ -205,13 +205,110 @@ test('init, status, lint, and doctor on a new project', async () => {
   assert.match((await run(['status'], { cwd: tempDir() })).out, /No Godpowers project here/);
 });
 
+test('verify requires explicit authorization for a command declared in STATE.md', async t => {
+  const declared = 'node -e "require(\'fs\').writeFileSync(\'unapproved\', \'canary\')" # \x1b[31mPRIVATE_VALUE';
+  const root = v7Repo({ verify: declared });
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const args of [[], ['--force'], ['--json']]) {
+    const result = await run(['verify', ...args], { cwd: root });
+    assert.equal(result.code, 2);
+    assert.equal(result.out, '');
+    assert.match(result.err, /verify needs a command.*godpowers verify/);
+    assert.doesNotMatch(result.err, /canary|PRIVATE_VALUE|\x1b/);
+    assert.equal(fs.existsSync(path.join(root, 'unapproved')), false);
+    assert.deepEqual(ledgerLines(root), []);
+  }
+  assert.equal((await run(['verify', 'node -e 0'], { cwd: root })).code, 0);
+  assert.equal(fs.existsSync(path.join(root, 'unapproved')), false);
+});
+
+test('verify refuses to run or record when its Git worktree cannot be fingerprinted', async t => {
+  const root = v7Repo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  t.mock.method(gitTools, 'treeFingerprint', () => null);
+  const command = 'node -e "require(\'fs\').writeFileSync(\'unexpected\', \'ran\')"';
+  for (const args of [[], ['--force']]) {
+    const result = await run(['verify', command, ...args], { cwd: root });
+    assert.equal(fs.existsSync(path.join(root, 'unexpected')), false);
+    assert.equal(result.code, 2);
+    assert.match(result.err, /could not fingerprint the Git worktree/);
+    assert.equal(result.out, '');
+    assert.deepEqual(ledgerLines(root), []);
+  }
+
+  const waiver = await run(['verify', '--waive', 'no automated coverage', '--json'], { cwd: root });
+  assert.equal(waiver.code, 0);
+  assert.equal(JSON.parse(waiver.out).kind, 'waive');
+});
+
+for (const marker of ['.git directory', '.git file', 'dangling .git symlink', 'GIT_DIR']) {
+  const skip = marker === 'dangling .git symlink' && process.platform === 'win32';
+  test(`verify refuses when Git discovery fails and ${marker} indicates a worktree`, { skip }, async t => {
+    const checkout = tempDir();
+    t.after(() => fs.rmSync(checkout, { recursive: true, force: true }));
+    const root = path.join(checkout, 'nested');
+    write(root, '.godpowers/STATE.md', stateText());
+    write(root, '.godpowers/evidence.jsonl', '');
+    const env = {};
+    if (marker === '.git directory') fs.mkdirSync(path.join(checkout, '.git'));
+    else if (marker === '.git file') write(checkout, '.git', 'gitdir: unavailable\n');
+    else if (marker === 'dangling .git symlink') fs.symlinkSync('unavailable', path.join(checkout, '.git'));
+    else env.GIT_DIR = path.join(checkout, 'unavailable');
+
+    t.mock.method(gitTools, 'treeFingerprint', () => null);
+    t.mock.method(gitTools, 'isRepo', () => false);
+    const command = 'node -e "require(\'fs\').writeFileSync(\'unexpected\', \'ran\')"';
+    const result = await run(['verify', command], { cwd: root, env });
+    assert.equal(fs.existsSync(path.join(root, 'unexpected')), false);
+    assert.equal(result.code, 2);
+    assert.match(result.err, /could not fingerprint the Git worktree/);
+    assert.equal(result.out, '');
+    assert.deepEqual(ledgerLines(root), []);
+  });
+}
+
+for (const operation of ['lstatSync', 'realpathSync']) {
+  test(`verify refuses when ${operation} fails while checking for a Git worktree`, async t => {
+    const root = tempDir();
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    write(root, '.godpowers/STATE.md', stateText());
+    write(root, '.godpowers/evidence.jsonl', '');
+    t.mock.method(gitTools, 'treeFingerprint', () => null);
+    t.mock.method(gitTools, 'isRepo', () => false);
+    const read = fs[operation];
+    const target = operation === 'lstatSync' ? path.join(root, '.git') : root;
+    t.mock.method(fs, operation, (file, options) => {
+      if (file === target) throw Object.assign(new Error('permission denied probing the Git worktree'), { code: 'EACCES' });
+      return read(file, options);
+    });
+
+    const command = 'node -e "require(\'fs\').writeFileSync(\'unexpected\', \'ran\')"';
+    const result = await run(['verify', command], { cwd: root });
+    assert.equal(fs.existsSync(path.join(root, 'unexpected')), false);
+    assert.equal(result.code, 2);
+    assert.match(result.err, /permission denied probing the Git worktree/);
+    assert.equal(result.out, '');
+    assert.deepEqual(ledgerLines(root), []);
+  });
+}
+
+test('verify still records an unbound check outside a Git worktree', async t => {
+  const root = tempDir();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const result = await run(['verify', 'node -e 0'], { cwd: root });
+  assert.equal(result.code, 0);
+  assert.match(result.out, /not a git repo: not bound to code/);
+  const [record] = ledgerLines(root).map(JSON.parse);
+  assert.equal(record.tree, null);
+  assert.equal(record.kind, 'verify');
+  assert.equal(record.ok, true);
+});
+
 test('verify, record, and gates through the CLI', async () => {
   const root = v7Repo();
   const pass = await run(['verify', 'node -e "console.log(42)"', '--claim', 'answer'], { cwd: root });
   assert.equal(pass.code, 0);
   assert.match(pass.out, /42\n\nPASS: node -e "console\.log\(42\)" \(exit 0, [\d.]+s\) recorded as ev_/);
-  const byDefault = await run(['verify'], { cwd: root });
-  assert.equal(byDefault.code, 0, 'falls back to the verify command in STATE.md');
   const fail = await run(['verify', '--json', 'node', '-e', 'process.exit(4)'], { cwd: root });
   assert.equal(fail.code, 1);
   assert.equal(JSON.parse(fail.out).exit, 4);
@@ -227,7 +324,7 @@ test('verify, record, and gates through the CLI', async () => {
   assert.equal(ship.code, 1);
   assert.match(ship.out, /x review/);
   assert.match(ship.out, /Ship gate: BLOCKED/);
-  await run(['verify'], { cwd: root });
+  await run(['verify', 'node -e "process.exit(0)"'], { cwd: root });
   assert.match((await run(['record', 'review', '--pass', '--summary', 'clean'], { cwd: root })).out, /Recorded review pass/);
   assert.equal(JSON.parse((await run(['record', 'harden', '--pass', '--summary', 'ok', '--json'], { cwd: root })).out).verdict, 'pass');
   ship = await run(['gate'], { cwd: root });
@@ -514,7 +611,7 @@ test('the tiered ship gate through the CLI: tier, --base, JSON, and a refused re
   git(root, 'tag', 'v1.0.0');
   git(root, 'commit', '-q', '--allow-empty', '-m', 'after the release');
   write(root, 'README.md', 'docs only');
-  assert.equal((await run(['verify'], { cwd: root })).code, 0);
+  assert.equal((await run(['verify', 'node -e "process.exit(0)"'], { cwd: root })).code, 0);
   const ship = await run(['gate', 'ship'], { cwd: root });
   assert.equal(ship.code, 0, ship.out);
   assert.match(ship.out, /\+ tier\s+low risk since v1\.0\.0 \(\w{7}\): only documentation and test files changed since v1\.0\.0/);

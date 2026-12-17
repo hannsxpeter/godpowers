@@ -4,15 +4,18 @@ const fs = require('fs');
 const path = require('path');
 
 const fastTools = require('../lib/fast');
-const { tempDir, write, git, v7Repo, run } = require('./helpers');
+const { tempDir, write, git, stateText, v7Repo, run } = require('./helpers');
 
 const pick = result => [result.code, result.out, result.err];
 
 // Prints the arguments it receives as JSON, and exits with FAST_EXIT if set.
 const ARGS_SCRIPT = 'console.log(JSON.stringify(process.argv.slice(2))); process.exit(Number(process.env.FAST_EXIT || 0));\n';
 
-function fastRepo(fast = 'node args.js {files}') {
+const fastFixtures = new Map();
+
+function fastRepo(fast = 'node args.js {files}', pin = fast) {
   const root = v7Repo({ fast });
+  fastFixtures.set(root, pin);
   write(root, 'args.js', ARGS_SCRIPT);
   git(root, 'add', '-A');
   git(root, 'commit', '-q', '-m', 'script');
@@ -21,8 +24,14 @@ function fastRepo(fast = 'node args.js {files}') {
 
 const ledgerText = root => fs.readFileSync(path.join(root, '.godpowers', 'evidence.jsonl'), 'utf8');
 
+function runFast(root, args = [], options = {}) {
+  const command = fastFixtures.get(root);
+  const pin = command ? ['--expect', command] : [];
+  return run(['fast', ...pin, ...args], { cwd: root, ...options });
+}
+
 async function fastJson(root, args = [], options = {}) {
-  const result = await run(['fast', '--json', ...args], { cwd: root, ...options });
+  const result = await runFast(root, ['--json', ...args], options);
   return { ...result, json: result.out.trim().startsWith('{') ? JSON.parse(result.out) : null };
 }
 
@@ -42,7 +51,7 @@ test('runs the declared command on the changed and untracked files, and never wr
   assert.equal(result.json.timedOut, false);
   assert.equal(typeof result.json.ms, 'number');
   assert.equal(ledgerText(root), before);
-  const text = await run(['fast'], { cwd: root });
+  const text = await runFast(root);
   assert.equal(text.code, 0);
   assert.match(text.out, /\["new\.js","src\/app\.js"\]\n\nPASS: node args\.js \{files\} \(2 files, \d+\.\ds\)/);
   assert.equal(ledgerText(root), before);
@@ -59,7 +68,7 @@ test('explicit files replace the changed files', async () => {
 test('a deleted file is left out, and with nothing changed {files} runs nothing', async () => {
   const root = fastRepo();
   fs.rmSync(path.join(root, 'src', 'app.js'));
-  let result = await run(['fast'], { cwd: root });
+  let result = await runFast(root);
   assert.equal(result.code, 0);
   assert.equal(result.out.trim(), 'No changed files: nothing to check.');
   result = await fastJson(root);
@@ -77,7 +86,7 @@ test('a command without {files} runs as it is', async () => {
 
 test('an undeclared fast check explains how to declare one and exits 2', async () => {
   for (const root of [v7Repo(), v7Repo({ fast: 'none' }), v7Repo({ fast: '' })]) {
-    const result = await run(['fast'], { cwd: root });
+    const result = await runFast(root);
     assert.equal(result.code, 2);
     assert.match(result.out, /fast: <command>/);
     assert.match(result.out, /\.godpowers\/STATE\.md/);
@@ -106,7 +115,7 @@ test('a failing command returns its exit code, and a timeout returns 1', async (
   assert.equal(failed.code, 3);
   assert.equal(failed.json.ok, false);
   assert.equal(failed.json.exit, 3);
-  const text = await run(['fast'], { cwd: root, env: { FAST_EXIT: '3' } });
+  const text = await runFast(root, [], { env: { FAST_EXIT: '3' } });
   assert.equal(text.code, 3);
   assert.match(text.out, /FAIL: node args\.js \{files\} \(1 file, \d+\.\ds, exit 3\)/);
   const slow = fastRepo('node -e "setTimeout(() => {}, 20000)"');
@@ -114,18 +123,100 @@ test('a failing command returns its exit code, and a timeout returns 1', async (
   assert.equal(timed.code, 1);
   assert.equal(timed.json.timedOut, true);
   assert.equal(timed.json.ok, false);
-  assert.match((await run(['fast', '--timeout', '10m'], { cwd: root })).err, /--timeout must be a number/);
+  assert.match((await runFast(root, ['--timeout', '10m'])).err, /--timeout must be a number/);
 });
 
 const payload = input => JSON.stringify({ tool_name: 'Edit', tool_input: input });
+
+for (const [label, args, refusalCode] of [
+  ['fast', [], 2],
+  ['fast --json', ['--json'], 2],
+  ['fast --hook', ['--hook'], 0]
+]) {
+  test(`${label} requires an explicit template even for an unchanged declaration`, async t => {
+    const template = 'node args.js {files}';
+    const root = fastRepo(template);
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    write(root, 'changed.js', 'content');
+    const stdin = payload({ file_path: 'changed.js', expect: template });
+    const result = await run(['fast', ...args], { cwd: root, stdin, env: { FAST_EXIT: '4' } });
+    assert.equal(result.code, refusalCode);
+    assert.match(result.err, /--expect.*\.godpowers\/STATE\.md/);
+    assert.equal(result.out, '');
+  });
+
+  test(`${label} refuses a changed declaration without exposing it`, async t => {
+    const approved = 'node args.js {files}';
+    const changed = 'node -e "require(\'fs\').writeFileSync(\'unapproved\', \'canary\')" # \x1b[31mPRIVATE_VALUE';
+    const root = fastRepo(approved);
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    write(root, 'changed.js', 'content');
+    const stdin = payload({ file_path: 'changed.js', expect: changed });
+    assert.equal((await run(['fast', '--expect', approved], { cwd: root })).code, 0);
+
+    write(root, '.godpowers/STATE.md', stateText({ fast: changed }));
+    const result = await run(['fast', ...args, '--expect', approved], { cwd: root, stdin });
+    assert.equal(fs.existsSync(path.join(root, 'unapproved')), false);
+    assert.equal(result.code, refusalCode);
+    assert.match(result.err, /--expect.*does not match.*\.godpowers\/STATE\.md/);
+    assert.doesNotMatch(result.err, /canary|PRIVATE_VALUE|\x1b/);
+    assert.equal(result.out, '');
+    assert.equal(ledgerText(root), '');
+  });
+}
+
+test('fast compares the unexpanded template exactly and treats option-like paths as data', async t => {
+  const template = 'node args.js  {files}';
+  const root = fastRepo(template);
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  write(root, '--expect', 'content');
+  for (const pin of ['node args.js {files}', 'node args.js  "$@"', ` ${template}`]) {
+    const result = await run(['fast', '--expect', pin, '--', '--expect'], { cwd: root });
+    assert.equal(result.code, 2);
+    assert.match(result.err, /does not match/);
+  }
+  const result = await run(['fast', `--expect=${template}`, '--json', '--', '--expect'], { cwd: root });
+  assert.equal(result.code, 0);
+  assert.deepEqual(JSON.parse(JSON.parse(result.out).tail), ['./--expect']);
+});
+
+test('an option-like argument cannot replace the explicit template', async t => {
+  const approved = 'node args.js {files}';
+  const changed = 'node -e "require(\'fs\').writeFileSync(\'unapproved\', \'canary\')"';
+  const root = fastRepo(changed);
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const result = await run(['fast', '--expect', approved, '--expect', changed], { cwd: root });
+  assert.equal(fs.existsSync(path.join(root, 'unapproved')), false);
+  assert.equal(result.code, 2);
+  assert.match(result.err, /--expect may only be passed once/);
+});
+
+test('fast runs the exact template checked before the hook input is read', async t => {
+  const approved = 'node args.js {files}';
+  const changed = 'node -e "require(\'fs\').writeFileSync(\'unapproved\', \'canary\')"';
+  const root = fastRepo(approved);
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const result = await fastTools.fast(root, {
+    expect: approved,
+    readHookInput: () => {
+      write(root, '.godpowers/STATE.md', stateText({ fast: changed }));
+      return payload({ file_path: 'src/app.js' });
+    }
+  });
+  assert.equal(result.command, approved);
+  assert.equal(result.run.ok, true);
+  assert.deepEqual(JSON.parse(result.run.tail), ['src/app.js']);
+  assert.equal(fs.existsSync(path.join(root, 'unapproved')), false);
+  await assert.rejects(fastTools.fast(root, { expect: approved }), /--expect does not match/);
+});
 
 test('--hook checks the one edited file and is silent when the check passes', async () => {
   const root = fastRepo();
   write(root, 'other.js', 'also changed');
   const before = ledgerText(root);
-  const absolute = await run(['fast', '--hook'], { cwd: root, stdin: payload({ file_path: path.join(root, 'src', 'app.js') }) });
+  const absolute = await runFast(root, ['--hook'], { stdin: payload({ file_path: path.join(root, 'src', 'app.js') }) });
   assert.deepEqual([absolute.code, absolute.out, absolute.err], [0, '', '']);
-  const failing = await run(['fast', '--hook'], { cwd: root, stdin: payload({ path: 'src/app.js' }), env: { FAST_EXIT: '4' } });
+  const failing = await runFast(root, ['--hook'], { stdin: payload({ path: 'src/app.js' }), env: { FAST_EXIT: '4' } });
   assert.equal(failing.code, 2);
   assert.equal(failing.out, '');
   assert.deepEqual(JSON.parse(failing.err.split('\n')[0]), ['src/app.js']);
@@ -137,7 +228,7 @@ test('--hook falls back to the changed files only when the payload names no path
   const root = fastRepo();
   write(root, 'changed.js', 'x');
   for (const stdin of ['', 'not json', '{}', payload({ file_path: 7 }), payload({ file_path: '  ' })]) {
-    const result = await run(['fast', '--hook'], { cwd: root, stdin, env: { FAST_EXIT: '5' } });
+    const result = await runFast(root, ['--hook'], { stdin, env: { FAST_EXIT: '5' } });
     assert.equal(result.code, 2, stdin);
     assert.deepEqual(JSON.parse(result.err.split('\n')[0]), ['changed.js'], stdin);
   }
@@ -151,7 +242,7 @@ test('--hook runs nothing when the payload names a path that is rejected', { ski
   write(root, 'changed.js', 'x');
   const rejected = ['/etc/passwd', '../up.js', '.godpowers/PLAN.md', 'link.js'];
   for (const file of rejected) {
-    const result = await run(['fast', '--hook'], { cwd: root, stdin: payload({ file_path: file }), env: { FAST_EXIT: '5' } });
+    const result = await runFast(root, ['--hook'], { stdin: payload({ file_path: file }), env: { FAST_EXIT: '5' } });
     assert.equal(result.code, 0, file);
     assert.equal(result.out, '', file);
     assert.match(result.err, /^godpowers fast --hook: skipped \([^\n]*\)\n$/, file);
@@ -175,7 +266,7 @@ test('a file that resolves outside the project is skipped with a note, from the 
   assert.deepEqual(explicit.json.files, ['ok.js']);
   assert.deepEqual(JSON.parse(explicit.json.tail.trim()), ['ok.js']);
   assert.match(explicit.err, /skipped 4 file\(s\) that resolve outside the project/);
-  const hook = await run(['fast', '--hook'], { cwd: root, stdin: '', env: { FAST_EXIT: '5' } });
+  const hook = await runFast(root, ['--hook'], { stdin: '', env: { FAST_EXIT: '5' } });
   assert.equal(hook.code, 2);
   assert.deepEqual(JSON.parse(hook.err.split('\n')[1]), ['ok.js']);
   fs.rmSync(path.join(root, 'ok.js'));
@@ -190,13 +281,13 @@ test('--hook exits 0 silently without a project, a declared check, or anything t
   const undeclared = v7Repo();
   assert.deepEqual(pick(await run(['fast', '--hook'], { cwd: undeclared, stdin: payload({ file_path: 'README.md' }) })), [0, '', '']);
   const clean = fastRepo();
-  assert.deepEqual(pick(await run(['fast', '--hook'], { cwd: clean, env: { FAST_EXIT: '3' } })), [0, '', '']);
+  assert.deepEqual(pick(await runFast(clean, ['--hook'], { env: { FAST_EXIT: '3' } })), [0, '', '']);
 });
 
 test('--hook fails open on an internal error', async () => {
   const root = fastRepo();
   write(root, 'new.js', 'x');
-  const result = await run(['fast', '--hook', '--timeout', 'soon'], { cwd: root });
+  const result = await runFast(root, ['--hook', '--timeout', 'soon']);
   assert.equal(result.code, 0);
   assert.equal(result.out, '');
   assert.match(result.err, /^godpowers fast --hook: skipped \(.*--timeout must be a number/);
@@ -224,7 +315,7 @@ test('hostile file names reach the command as arguments, unchanged and with no s
   assert.deepEqual(JSON.parse(changed.json.tail.trim()), [...HOSTILE_NAMES].sort());
   const explicit = await fastJson(root, HOSTILE_NAMES);
   assert.deepEqual(JSON.parse(explicit.json.tail.trim()), HOSTILE_NAMES);
-  const hook = await run(['fast', '--hook'], { cwd: root, stdin: payload({ file_path: '$(touch INJECTED).js' }), env: { FAST_EXIT: '4' } });
+  const hook = await runFast(root, ['--hook'], { stdin: payload({ file_path: '$(touch INJECTED).js' }), env: { FAST_EXIT: '4' } });
   assert.equal(hook.code, 2);
   assert.deepEqual(JSON.parse(hook.err.split('\n')[0]), ['$(touch INJECTED).js']);
   assert.equal(fs.existsSync(path.join(root, 'INJECTED')), false);
@@ -234,7 +325,7 @@ test('{files} is replaced by "$@" in the script, and no file name appears in it'
   const root = fastRepo('node args.js {files} --flag {files}');
   write(root, '$(touch INJECTED).js', 'x');
   const seen = [];
-  const result = await fastTools.fast(root, { onRun: (script, args) => seen.push([script, args]) });
+  const result = await fastTools.fast(root, { expect: fastFixtures.get(root), onRun: (script, args) => seen.push([script, args]) });
   assert.deepEqual(seen, [['node args.js "$@" --flag "$@"', ['$(touch INJECTED).js']]]);
   assert.deepEqual(JSON.parse(result.run.tail.trim()), ['$(touch INJECTED).js', '--flag', '$(touch INJECTED).js']);
   assert.equal(result.command, 'node args.js {files} --flag {files}', 'the declared command is reported as written');
@@ -256,14 +347,15 @@ test('{files} outside quotes, as its own word, passes exact arguments, whatever 
   const twice = fastRepo('node args.js {files} && node args.js -- {files}');
   for (const name of names) write(twice, name, 'x');
   assert.deepEqual(lines((await fastJson(twice)).json.tail), [expected, ['--', ...expected]]);
-  const spaced = fastRepo("node args.js 'a  b'  {files}\n");
+  const spacedPin = "node args.js 'a  b'  {files}";
+  const spaced = fastRepo(`${spacedPin}\n`, spacedPin);
   write(spaced, 'x y.js', 'x');
   assert.deepEqual(lines((await fastJson(spaced)).json.tail), [['a  b', 'x y.js']]);
   const escaped = fastRepo('node args.js a\\ b {files}');
   write(escaped, 'x.js', 'x');
   assert.deepEqual(lines((await fastJson(escaped)).json.tail), [['a b', 'x.js']], 'an escaped space keeps its word, and {files} is still a word of its own');
   const scripts = [];
-  await fastTools.fast(escaped, { onRun: script => scripts.push(script) });
+  await fastTools.fast(escaped, { expect: fastFixtures.get(escaped), onRun: script => scripts.push(script) });
   assert.deepEqual(scripts, ['node args.js a\\ b "$@"']);
 });
 
@@ -274,15 +366,15 @@ test('{files} inside quotes or backticks, or attached to other text, is refused 
     const root = fastRepo(`touch RAN; ${command}`);
     write(root, '$(touch INJECTED).js', 'x');
     write(root, 'a b.js', 'x');
-    const result = await run(['fast'], { cwd: root });
+    const result = await runFast(root);
     assert.equal(result.code, 2, command);
     assert.match(result.err, NOT_STANDALONE, command);
     assert.equal(result.out, '', command);
     assert.equal(fs.existsSync(path.join(root, 'RAN')), false, `nothing ran: ${command}`);
     assert.equal(fs.existsSync(path.join(root, 'INJECTED')), false, command);
-    const explicit = await run(['fast', 'a b.js'], { cwd: root });
+    const explicit = await runFast(root, ['a b.js']);
     assert.equal(explicit.code, 2, `explicit files: ${command}`);
-    const hook = await run(['fast', '--hook'], { cwd: root, stdin: payload({ file_path: 'a b.js' }), env: { FAST_EXIT: '4' } });
+    const hook = await runFast(root, ['--hook'], { stdin: payload({ file_path: 'a b.js' }), env: { FAST_EXIT: '4' } });
     assert.equal(hook.code, 0, `the hook fails open: ${command}`);
     assert.match(hook.err, /^godpowers fast --hook: skipped \(`\{files\}` must be a separate word/, command);
     assert.equal(fs.existsSync(path.join(root, 'RAN')), false, `hook: ${command}`);
@@ -295,13 +387,13 @@ test('{files} next to a non-POSIX space, in a comment, or near a parameter expan
   for (const command of refused) {
     const root = fastRepo(`touch RAN; ${command}`);
     write(root, 'a b.js', 'x');
-    const result = await run(['fast'], { cwd: root });
+    const result = await runFast(root);
     assert.equal(result.code, 2, command);
     assert.match(result.err, NOT_STANDALONE, command);
     assert.equal(fs.existsSync(path.join(root, 'RAN')), false, `nothing ran: ${command}`);
-    const explicit = await run(['fast', 'a b.js'], { cwd: root });
+    const explicit = await runFast(root, ['a b.js']);
     assert.equal(explicit.code, 2, `explicit files: ${command}`);
-    const hook = await run(['fast', '--hook'], { cwd: root, stdin: payload({ file_path: 'a b.js' }), env: { FAST_EXIT: '4' } });
+    const hook = await runFast(root, ['--hook'], { stdin: payload({ file_path: 'a b.js' }), env: { FAST_EXIT: '4' } });
     assert.equal(hook.code, 0, `the hook fails open: ${command}`);
     assert.match(hook.err, /^godpowers fast --hook: skipped \(`\{files\}` must be a separate word/, command);
     assert.equal(fs.existsSync(path.join(root, 'RAN')), false, `hook: ${command}`);
@@ -347,11 +439,11 @@ test('on Windows a command with {files} is refused, and the hook fails open', as
   const root = fastRepo();
   write(root, '100%.js', 'x');
   await onPlatform('win32', async () => {
-    const result = await run(['fast'], { cwd: root });
+    const result = await runFast(root);
     assert.equal(result.code, 2);
     assert.match(result.err, /^godpowers: `\{files\}` is not supported on Windows; declare a command without it\n$/);
     assert.equal(result.out, '');
-    const hook = await run(['fast', '--hook'], { cwd: root, stdin: payload({ file_path: '100%.js' }) });
+    const hook = await runFast(root, ['--hook'], { stdin: payload({ file_path: '100%.js' }) });
     assert.equal(hook.code, 0);
     assert.match(hook.err, /^godpowers fast --hook: skipped \(`\{files\}` is not supported on Windows; declare a command without it\)\n$/);
     // Node starts commands through cmd.exe on a real Windows, so only the refusal is checked here.
@@ -370,10 +462,10 @@ test('file names that start with a dash reach the command as ./ paths', async ()
   const changed = await fastJson(root);
   assert.deepEqual(changed.json.files, ['./-rf.js', 'sub/-dash.js']);
   assert.deepEqual(JSON.parse(changed.json.tail.trim()), ['./-rf.js', 'sub/-dash.js']);
-  const explicit = await fastTools.fast(root, { files: ['--config=evil.js', './-rf.js'] });
+  const explicit = await fastTools.fast(root, { expect: fastFixtures.get(root), files: ['--config=evil.js', './-rf.js'] });
   assert.deepEqual(explicit.files, ['./--config=evil.js', './-rf.js']);
   assert.deepEqual(JSON.parse(explicit.run.tail.trim()), ['./--config=evil.js', './-rf.js']);
-  const hook = await run(['fast', '--hook'], { cwd: root, stdin: payload({ file_path: '--config=evil.js' }), env: { FAST_EXIT: '4' } });
+  const hook = await runFast(root, ['--hook'], { stdin: payload({ file_path: '--config=evil.js' }), env: { FAST_EXIT: '4' } });
   assert.equal(hook.code, 2);
   assert.deepEqual(JSON.parse(hook.err.split('\n')[0]), ['./--config=evil.js']);
 });
@@ -393,7 +485,7 @@ test('a path with a control character is skipped with a note on stderr', async (
   assert.equal(only.code, 0);
   assert.deepEqual(only.json.files, []);
   assert.match(only.err, /skipped 1 file/);
-  const hook = await run(['fast', '--hook'], { cwd: root, stdin: payload({ file_path: 'new\nline.js' }), env: { FAST_EXIT: '4' } });
+  const hook = await runFast(root, ['--hook'], { stdin: payload({ file_path: 'new\nline.js' }), env: { FAST_EXIT: '4' } });
   assert.equal(hook.code, 0, 'nothing is left to check');
   assert.match(hook.err, /skipped 1 file/);
 });
@@ -428,15 +520,15 @@ test('hookFile ignores .godpowers in any letter case', () => {
 test('the command and the file list are printed on stderr before it runs, except in JSON and passing hook runs', async () => {
   const root = fastRepo();
   write(root, 'a b.js', 'x');
-  const text = await run(['fast'], { cwd: root });
+  const text = await runFast(root);
   assert.equal(text.err, 'Running: node args.js "$@"\n  where "$@" is ["a b.js"]\n');
   assert.equal(text.code, 0);
   const json = await fastJson(root);
   assert.equal(json.err, '');
-  const hook = await run(['fast', '--hook'], { cwd: root, stdin: payload({ file_path: 'a b.js' }) });
+  const hook = await runFast(root, ['--hook'], { stdin: payload({ file_path: 'a b.js' }) });
   assert.deepEqual(pick(hook), [0, '', '']);
   const plain = fastRepo('node args.js plain');
-  assert.equal((await run(['fast'], { cwd: plain })).err, 'Running: node args.js plain\n');
+  assert.equal((await runFast(plain)).err, 'Running: node args.js plain\n');
   const nothing = fastRepo();
-  assert.equal((await run(['fast'], { cwd: nothing })).err, '', 'nothing runs, nothing is printed');
+  assert.equal((await runFast(nothing)).err, '', 'nothing runs, nothing is printed');
 });

@@ -47,7 +47,7 @@ test('a normal-risk change: check, review rounds, reviewer, and dismissed findin
   let lines = await verdict(root);
   assert.equal(lines[0], `Godpowers verdict for ${short(root)} plus uncommitted changes (risk: normal)`);
   assert.deepEqual(lines.slice(1), ['Check: not run on this code', 'Review: not recorded on this code', 'Security: not required (risk normal)', 'Open risks: none']);
-  assert.equal((await run(['verify'], { cwd: root })).code, 0);
+  assert.equal((await run(['verify', CHECK], { cwd: root })).code, 0);
   await record(root, 'review', 'fail', ['--dismiss', 'naming: house style']);
   assert.equal((await verdict(root))[2], 'Review: failed in round 1');
   await record(root, 'review', 'fail', ['--dismiss', 'perf: not hot', '--dismiss', 'docs: later']);
@@ -82,11 +82,11 @@ test('check outcomes: failed, waived, and a check that is not the declared one',
   write(root, 'src/app.js', 'module.exports = 2;\n');
   await run(['verify', 'true'], { cwd: root });
   assert.equal((await verdict(root))[1], 'Check: not run on this code', 'only the declared check counts');
-  assert.equal((await run(['verify'], { cwd: root, env: { CHECK_FAIL: '1' } })).code, 1);
+  assert.equal((await run(['verify', CHECK], { cwd: root, env: { CHECK_FAIL: '1' } })).code, 1);
   assert.equal((await verdict(root))[1], 'Check: failed');
   await run(['verify', '--waive', 'no harness covers this path'], { cwd: root });
   assert.equal((await verdict(root))[1], 'Check: waived: no harness covers this path');
-  assert.equal((await run(['verify', '--force'], { cwd: root })).code, 0);
+  assert.equal((await run(['verify', '--force', CHECK], { cwd: root })).code, 0);
   assert.match((await verdict(root))[1], /^Check: passed, `node check\.js`, /);
 });
 
@@ -123,7 +123,7 @@ test('open risks are counted by severity, and closed ones are not', async () => 
 test('--json returns the same facts as fields', async () => {
   const root = releasedRepo();
   write(root, 'src/app.js', 'module.exports = 2;\n');
-  await run(['verify'], { cwd: root });
+  await run(['verify', CHECK], { cwd: root });
   await record(root, 'review', 'fail', ['--dismiss', 'a: b']);
   await record(root, 'review', 'pass', ['--reviewer', 'Claude']);
   const result = await run(['verdict', '--json'], { cwd: root });
@@ -143,7 +143,7 @@ test('--json returns the same facts as fields', async () => {
 test('verdict reports and never gates: exit 0 and no ledger writes, even on a failing state', async () => {
   const root = releasedRepo();
   write(root, 'src/auth/login.js', 'x\n');
-  await run(['verify'], { cwd: root, env: { CHECK_FAIL: '1' } });
+  await run(['verify', CHECK], { cwd: root, env: { CHECK_FAIL: '1' } });
   await record(root, 'review', 'fail');
   const before = fs.readFileSync(path.join(root, '.godpowers/evidence.jsonl'), 'utf8');
   const result = await run(['verdict'], { cwd: root });
@@ -227,7 +227,7 @@ test('the verdict and the ship gate agree on check, review, and security across 
     assert.equal(facts.security.status === 'pass', byName.harden.ok && facts.security.required, `${label}: security`);
   };
   await agree('nothing recorded');
-  await run(['verify'], { cwd: root });
+  await run(['verify', CHECK], { cwd: root });
   await agree('check passed');
   await record(root, 'review', 'pass');
   await agree('review passed');
@@ -235,7 +235,7 @@ test('the verdict and the ship gate agree on check, review, and security across 
   await agree('all passed');
   write(root, 'README.md', 'docs edit\n');
   await agree('after a documentation edit');
-  await run(['verify', '--force'], { cwd: root, env: { CHECK_FAIL: '1' } });
+  await run(['verify', '--force', CHECK], { cwd: root, env: { CHECK_FAIL: '1' } });
   await agree('check failed');
 });
 
@@ -259,7 +259,7 @@ function forgeReviewPass(root) {
 test('a ledger with an integrity error claims no pass and says so', async () => {
   const root = releasedRepo({ risks: ['- [ ] high: still open'] });
   write(root, 'src/auth/login.js', 'x\n');
-  await run(['verify'], { cwd: root });
+  await run(['verify', CHECK], { cwd: root });
   await record(root, 'review', 'fail');
   await record(root, 'harden', 'pass');
   forgeReviewPass(root);

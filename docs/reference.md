@@ -20,12 +20,12 @@ report registration even when a hook still needs approval.
 ### Install from a tag
 
 To use a specific release before it reaches npm, clone its tag into a
-new directory. These commands install 7.4.0 for both hosts and check the
+new directory. These commands install 7.4.1 for both hosts and check the
 result. The installer runs directly from source with Node.js 18 or later.
 
 ```bash
-git clone --depth 1 --branch v7.4.0 https://github.com/hannsxpeter/godpowers.git godpowers-7.4.0
-cd godpowers-7.4.0
+git clone --depth 1 --branch v7.4.1 https://github.com/hannsxpeter/godpowers.git godpowers-7.4.1
+cd godpowers-7.4.1
 node bin/godpowers.js --version
 node bin/godpowers.js --claude --codex --global
 node bin/godpowers.js doctor
@@ -43,6 +43,10 @@ node "$HOME/.claude/godpowers/bin/godpowers.js" status --handoff
 ### Claude Code plugin
 
 Choose one installation method per host to avoid running hooks twice.
+The plugin and local Claude Code hooks need version 2.1.139 or later for
+[direct execution](https://code.claude.com/docs/en/hooks#exec-form-and-shell-form).
+On Windows use a path free of variable expansion characters for shell hooks
+(`%`, `!`, `$` and backticks). Spaces and ampersands are supported.
 The Claude Code plugin uses namespaced commands such as `/godpowers:god`.
 
 ```text
@@ -85,13 +89,20 @@ Everything lives in `.godpowers/`, which you commit with your code:
 
 ## Gates
 
+<p align="center">
+  <img src="assets/badge-verified.svg" alt="Achievement: Verified. The declared check passed on this exact code." width="240">
+  <img src="assets/badge-reviewed.svg" alt="Achievement: Reviewed. A fresh-context review passed on this exact code." width="240">
+  <img src="assets/badge-hardened.svg" alt="Achievement: Hardened. Security review passed for this code." width="240">
+  <img src="assets/badge-shipped.svg" alt="Achievement: Shipped. The ship gate passed and the release was recorded." width="240">
+</p>
+
 Every verification record stores a fingerprint of your working copy, built
 from git's content hashes of every file, including untracked files but leaving
 out ignored files and `.godpowers/`. It depends only on content, so a check you
 ran before committing still counts after the commit, and any later edit makes
-it stale. Computing it only reads from git, so it also works inside Codex's
-sandbox, and it matches git's own hashing for line-ending conversion, LFS, and
-SHA-256 repositories.
+it stale. Snapshots keep built-in line-ending conversion and the repository's
+hash algorithm. They disable external filters, including Git LFS. If staging
+transforms a file, rerun verification on the staged result.
 
 A record covers the code as it was when the check started. If files change
 while the check runs, run it again.
@@ -101,12 +112,14 @@ Other commands are recorded but do not count.
 
 - **Stop hook.** When a session ends a turn after changing code, and no passing
   (or waived) run of the declared check matches the current code, the agent is
-  asked to run `godpowers verify` first. Changes that only touch documentation
+  asked to run `godpowers verify "<cmd>"` first. Changes that only touch documentation
   (markdown, reStructuredText, AsciiDoc, LICENSE, and similar files) pass. The
   agent is asked once per code state, so it cannot loop.
-- **Commit hook.** `git commit` is blocked while `godpowers lint` finds errors
-  in `.godpowers/`, for example a malformed risk line or an edited past
-  decision.
+- **Commit hook.** Lint errors block direct `git commit` commands and
+  simple Git aliases such as `git ci` for `commit`. A shell function,
+  wrapper or GUI may hide the command. Stop also checks the project notes
+  after HEAD changes and reports errors once per revision and code state.
+  This reminder cannot undo an existing commit.
 - **Ship gate.** `godpowers gate ship` scales with the risk of the change
   since the latest `v*` tag (or `--base <ref>`). Low risk needs a passing
   check. Normal risk also needs a passing review record. High risk also needs
@@ -197,8 +210,8 @@ godpowers status [--json]               stage, evidence freshness, risks, saved 
 godpowers status --handoff [--json]     saved context, branch, local changes and current evidence
 godpowers verify "<cmd>" [--claim "<text>"]   run a check and record it
 godpowers verify "<cmd>" --force        run even if it already passed on this code
-godpowers fast [files...]               run the STATE.md "fast:" check; never recorded
-godpowers fast --hook                   PostToolUse handler: silent unless the check fails (exit 2)
+godpowers fast --expect "<template>" [files...]    run a matching fast check
+godpowers fast --hook --expect "<template>"        check an edited file
 godpowers verify --waive "<reason>"     record that no automated check covers this code
 godpowers record review|harden|ship --pass|--fail --summary "<text>"
 godpowers record review ... --dismiss "<finding>: <reason>"   (repeatable)
@@ -215,9 +228,15 @@ godpowers doctor [--json]               installed hosts, registered hooks, 6.x l
 godpowers budget [--json]               prompt size of the shipped skills and agents
 ```
 
-`verify` with no command runs the declared check. It exits non-zero when the
-check fails, and prints only the last 3,000 characters of output, to keep the
-agent's context small. Quote the command (`verify "pytest -k 'not slow'"`) or
+`verify` requires an explicit command. Read the declared check and any scripts
+it invokes first. A bare `verify` exits 2 without running project code.
+If Godpowers detects a Git checkout but cannot fingerprint it, even
+`verify --force` exits 2 before running the check or recording evidence.
+Check Git access and private temporary storage, then retry. Outside Git,
+checks can run, but their records cannot satisfy the ship gate.
+
+The command exits non-zero when the check fails and prints only the last
+3,000 characters of output. Quote the command (`verify "pytest -k 'not slow'"`) or
 put godpowers options first (`verify --claim x pytest -k "not slow"`).
 Stopping `verify` stops the check too.
 
@@ -231,7 +250,12 @@ key in `~/.godpowers/local.key` (`$GODPOWERS_HOME/local.key`), so a ledger from
 a clone, or a record for another command whose secret redacts the same, never
 stands in for a run. A damaged ledger, or no readable key, turns reuse off.
 
-`fast` runs the `fast:` command from STATE.md on the files you give it, or on
+`fast` compares `--expect` with the parsed `fast:` command from STATE.md before
+substituting paths. For example, use `godpowers fast --expect 'eslint {files}'`
+with `fast: eslint {files}`. Supply the reviewed value literally. Reading it
+from the checkout automatically would approve any change. A missing or
+different template stops the check with exit 2. Put `--` before file names.
+The command runs on the files you give it, or on
 the files changed since HEAD plus untracked files. It never writes the ledger,
 so it is feedback, not evidence. With `{files}` in the command and nothing
 changed, it runs nothing. Every `{files}` is replaced by `"$@"` and the
@@ -320,7 +344,7 @@ notes alone. Each Git worktree has its own copy of the notes.
 
 If the code changed during a passing check and later returned to the
 starting contents, the handoff reports the check as unknown. Run
-`godpowers verify` again. A handoff is informational and does not change
+`godpowers verify "<cmd>"` again. A handoff is informational and does not change
 the gates.
 
 The path comparison follows the [fingerprint rules](#gates). It excludes
@@ -368,15 +392,11 @@ own lock. An explicit catch-up works independently.
 
 ## Per-edit feedback hook
 
-Godpowers does not register a hook that runs `fast`, because an installed hook
-would run a command that any cloned repository declares, with no prompt.
-Godpowers runs a repository's commands only when you or the agent call the
-CLI. If you want feedback after every edit in Claude Code, add a PostToolUse
-hook yourself, in the repository's own `.claude/settings.local.json` (which you
-do not commit), and only in a repository whose `fast:` command you trust. Do
-not put it in the global `~/.claude/settings.json`: a global hook would run the
-`fast` command of every repository you open, including ones you just cloned.
-Adjust the path to the installed copy:
+The installer leaves per-edit checks off. To enable one in a trusted project,
+put the following hook in its uncommitted `.claude/settings.local.json`.
+Replace the template with your reviewed `fast:` value and inspect the scripts
+it calls. Keep the hook local to that project. A template can name a script
+whose contents differ between checkouts.
 
 ```json
 {
@@ -387,7 +407,7 @@ Adjust the path to the installed copy:
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$HOME/.claude/godpowers/bin/godpowers.js\" fast --hook",
+            "command": "node \"$HOME/.claude/godpowers/bin/godpowers.js\" fast --hook --expect 'eslint {files}'",
             "timeout": 30
           }
         ]
@@ -401,9 +421,9 @@ Adjust the path to the installed copy:
 `tool_input.path`) is a file inside the project, it checks that file;
 otherwise it checks the files changed since HEAD. It never writes the ledger.
 
-- Exit 0 with no output: nothing to do (no project, no `fast:` declared,
-  nothing to check), the check passed, or the hook hit an internal error and
-  failed open (a short note goes to stderr).
+- Exit 0 means the check passed or was skipped. A missing or changed
+  template, a rejected path or an internal error produces a warning on
+  stderr. Review the change before updating `--expect`.
 - Exit 2: the check failed. The output tail and a one-line summary go to stderr,
   which Claude Code shows to the agent, so it can fix the edit.
 

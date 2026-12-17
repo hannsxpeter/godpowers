@@ -1,7 +1,7 @@
 ---
 godpowers: 7
 project: godpowers
-stage: done
+stage: ship
 verify: npm test
 fast: node scripts/check-text.js
 docs: README.md, CHANGELOG.md, CONTRIBUTING.md, ARCHITECTURE.md, SECURITY.md, INSPIRATION.md, CODE_OF_CONDUCT.md, docs/**
@@ -13,15 +13,15 @@ updated: 2026-12-17
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
-- Godpowers 7.4.0 shipped from v7.4.0 at 979980f. Its npm signature, provenance and package contents were verified.
-- PR #105 updated cross-spawn. The follow-up covers the rest of the coverage dependencies, publishing permissions, installer paths and hook storage. These changes are unreleased.
+- The 7.4.1 candidate adds explicit check commands, isolated Git reads, private session recovery and revision-based lint reminders.
+- Five paired runs on 120,000 tracked files measured median SessionStart at 810 ms on 3813595 and 514 ms on the candidate. All fingerprints matched.
 
 ## Next
-- Before the next release, check whether test-exclude supports the patched glob and minimatch versions directly and remove the scoped overrides when it does.
+- After main CI passes, publish the approved 7.4.1 tag and verify the registry artifact and both host copies.
 
 ## Risks
-- [ ] low: Native Windows quoting and ACL behavior and older Claude Code hook formats remain untested.
-- [ ] low: The session-start snapshot takes about 5 seconds on repositories with 120,000 files.
-- [ ] low: The commit hook recognizes common Git invocations. Wrappers or aliases can bypass the reminder.
-- [ ] low: Unsafe or unavailable temporary storage can prevent session reminders. Hooks fail open by design.
-- [ ] medium: Project checks and Git clean filters run with the caller's permissions. Inspect commands and scripts in unfamiliar checkouts. The host controls execution permissions.
+- [x] low: Windows CI 50131522628 verified all four events with cmd, Git Bash, PowerShell and Claude argv, plus session ACLs. Legacy Claude migration passed.
+- [x] low: SessionStart now uses a single current snapshot for the baseline and brief.
+- [x] low: Direct commit aliases and revision changes trigger lint reminders.
+- [x] low: Session data can fall back to private storage outside the checkout.
+- [x] medium: Explicit command selection and isolated Git configuration prevent implicit project command and clean filter execution.

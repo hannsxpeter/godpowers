@@ -7,8 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.4.1] - 2026-12-17
+
+### Changed
+
+- Pass an explicit command to `verify`. For `fast` and `fast --hook`, pass
+  `--expect` with the reviewed template, including any `{files}` placeholder.
+  Update existing scripts and per-edit hooks before using these commands.
+- SessionStart shares one snapshot between the baseline and the project
+  brief. Stop checks for invalid notes after a revision change, including
+  commits made through wrappers. The commit hook also checks Git aliases.
+
 ### Security
 
+- Git snapshots apply built-in conversions with isolated configuration.
+  External clean filters, including Git LFS, stay off. Recheck after staging
+  if a filter changes the committed representation.
+- Git reads use private index copies. If a checkout cannot be fingerprinted,
+  `verify` exits before running a check or recording a result.
+- Session reminders can use a private fallback if temporary storage is
+  unavailable. Windows uses the user profile and CI verifies the inherited permissions.
 - Local installs and removals refuse to traverse symlinks. Passing
   `--local` and `--global` together now returns an error.
 - Hook commands keep script paths literal. Local and plugin installs

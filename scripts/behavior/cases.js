@@ -123,7 +123,7 @@ const csvHandoff = {
     write(cwd, 'export.js', csvComma);
     fs.appendFileSync(path.join(cwd, 'export.test.js'),
       "test('comma in a cell', () => assert.equal(row(['A,B', 'C']), '\"A,B\",C'));\n");
-    command(context, process.execPath, cli, 'verify');
+    command(context, process.execPath, cli, 'verify', 'node --test export.test.js');
     commit(context, 'Escape commas in CSV cells');
     write(cwd, 'export.js', csvQuote);
     write(cwd, 'quotes.test.js', csvTests +

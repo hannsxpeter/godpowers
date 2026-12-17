@@ -35,7 +35,7 @@ test('main moved on in files this change also touches: a non-blocking warning na
   const result = gate.shipGate(root);
   const warning = byName(result).drift;
   assert.equal(warning.severity, 'warning');
-  assert.equal(warning.detail, 'main is 2 commits ahead of where this branch forked, and changed files this change also touches (as of the last fetch): src/a.js. Rebase, then run verify again.');
+  assert.equal(warning.detail, 'main is 2 commits ahead of where this branch forked, and changed files this change also touches (as of the last fetch): src/a.js. Rebase, then rerun the project check with an explicit verify command.');
   assert.equal(result.drift.onto, 'main');
   assert.equal(result.drift.commits, 2);
   assert.deepEqual(result.drift.files, ['src/a.js']);
@@ -50,7 +50,7 @@ test('more than three files are cut with a count, and a single commit is not plu
   commitOnMain(root, { 'src/a.js': '1\n', 'src/b.js': '1\n', 'src/c.js': '1\n', 'src/d.js': '1\n', 'src/e.js': '1\n' });
   for (const name of ['e', 'd', 'c', 'b', 'a']) write(root, `src/${name}.js`, 'mine\n');
   const detail = byName(gate.shipGate(root)).drift.detail;
-  assert.equal(detail, 'main is 1 commit ahead of where this branch forked, and changed files this change also touches (as of the last fetch): src/a.js, src/b.js, src/c.js (+2 more). Rebase, then run verify again.');
+  assert.equal(detail, 'main is 1 commit ahead of where this branch forked, and changed files this change also touches (as of the last fetch): src/a.js, src/b.js, src/c.js (+2 more). Rebase, then rerun the project check with an explicit verify command.');
   assert.match(drift.compute(root).warning, /\(\+2 more\)/);
 });
 

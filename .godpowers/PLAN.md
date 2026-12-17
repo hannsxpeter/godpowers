@@ -1,14 +1,17 @@
-# Godpowers 7.4.0
+# Godpowers 7.4.1
 
 ## Goal
-Ship read-only catch-up and per-turn drift notices to Claude Code and Codex.
+Resolve the five recorded risks and ship a verified patch to both global hosts.
 
 ## Requirements
-- R1. Treat the recorded next step as context. Done when: a handoff identifies older notes and separates current evidence from earlier checks.
-- R2. Keep routine turns quiet. Done when: each host flags changed refs or project notes once without changing the Stop baseline.
-- R3. Release one matching package. Done when: the tag, npm version, plugin manifests and installed runtimes agree.
+- R1. A checkout cannot choose the command for bare verify, replace a pinned fast template, or run Git clean filters through snapshots. Done when: Regression fixtures leave helper markers untouched.
+- R2. A new session uses one current snapshot. Measure 120,000 files against 3813595 and compare the resulting fingerprints. Done when: The median improves and all fingerprints match.
+- R3. The commit reminder recognizes simple Git aliases and catches invalid notes after a hidden commit. Unsafe temporary storage has a private fallback. Done when: Hook tests pass for aliases, hidden commits and unsafe storage.
+- R4. Verify old Claude hook upgrades with fixtures and run the installed handlers and session ACL checks on native Windows. Done when: Both host fixtures and Windows CI pass.
+- R5. Verify the npm tarball, provenance, GitHub release, CLI and both global host copies against the tag. Done when: The registry and both host installations report 7.4.1.
 
 ## Slices
-- [x] 1. (behavior) Read-only handoffs and catch-up in PR #106. Verified by `test/handoff.test.js` and the CSV case in `docs/behavior-eval.md`.
-- [x] 2. (behavior) Turn observations and registration in PR #106. Verified by `test/turn.test.js` and `test/install.test.js`.
-- [x] 3. (behavior) Published 7.4.0 from 979980f in [run 50100541983](https://github.com/hannsxpeter/godpowers/actions/runs/50100541983/attempts/2). Verified the npm tarball, signature, provenance and both host installations.
+- [x] 1. (behavior) Explicit commands and isolated Git reads.
+- [x] 2. (behavior) Snapshot reuse, commit reminders and session recovery.
+- [x] 3. (behavior) Host compatibility, independent review and release checks.
+- [ ] 4. (behavior) Publish 7.4.1 and validate Codex and Claude Code.
