@@ -15,7 +15,14 @@ const cli = (...args) => execFileSync(process.execPath, [bin, ...args], options)
 function checkAcl(file) {
   const script = [
     '$ErrorActionPreference = "Stop"',
-    '$acl = Get-Acl -LiteralPath $env:GP_ACL_FILE',
+    // Windows PowerShell can inherit a module path from the runner's pwsh.
+    // Use its built-in .NET Framework APIs without loading a provider module.
+    '$file = $env:GP_ACL_FILE',
+    'if ([System.IO.Directory]::Exists($file)) {',
+    '  $acl = [System.IO.Directory]::GetAccessControl($file)',
+    '} else {',
+    '  $acl = [System.IO.File]::GetAccessControl($file)',
+    '}',
     '$rules = $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])',
     '$user = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value',
     '$allowed = @($user, "S-1-5-18", "S-1-5-32-544")',
