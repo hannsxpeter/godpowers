@@ -1,7 +1,7 @@
 {
   "name": "@hxp-tools/godpowers",
-  "version": "7.4.2",
-  "description": "Git-backed project memory for Claude Code and Codex. Catch stale handoffs and see which checks passed on the current code.",
+  "version": "7.4.3",
+  "description": "Godpowers is an open-source toolkit for planning, building, reviewing, and shipping software with Claude Code and Codex.",
   "bin": {
     "godpowers": "./bin/godpowers.js"
   },

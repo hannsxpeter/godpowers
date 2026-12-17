@@ -98,7 +98,7 @@ creating the GitHub release. Keep the tag in place in both cases.
 
 ### Verify the published package
 
-For example, to verify 7.4.2 from a checkout with the tag, compare
+For example, to verify 7.4.3 from a checkout with the tag, compare
 `gitHead` with the tag's commit and `dist.integrity` with the package
 packed from a clean checkout using the publish job's Node and npm versions.
 Local file permissions can change the archive digest. Use a fresh checkout
@@ -106,29 +106,27 @@ with the default file modes when comparing archives.
 Check the provenance link and test the public package in a fresh directory.
 
 ```bash
-git rev-parse 'v7.4.2^{commit}'
-npm view @hxp-tools/godpowers@7.4.2 version gitHead dist.integrity dist.attestations.url --json
+git rev-parse 'v7.4.3^{commit}'
+npm view @hxp-tools/godpowers@7.4.3 version gitHead dist.integrity dist.attestations.url --json
 npm view @hxp-tools/godpowers@latest version --prefer-online
 (
   set -eu
   cd "$(mktemp -d)"
-  npm install --ignore-scripts --no-audit --no-fund @hxp-tools/godpowers@7.4.2
+  npm install --ignore-scripts --no-audit --no-fund @hxp-tools/godpowers@7.4.3
   ./node_modules/.bin/godpowers --version
 )
 ```
 
 ### Roll back both global hosts
 
-To roll back from 7.4.2, back up the settings and remove the
+To roll back from 7.4.3, back up the settings and remove the
 current hooks with the current installer before installing the previous
 version. Recheck any local per-edit hooks and CLI scripts after rollback.
-The 7.4.1 prompts may show bare commands. Keep passing the reviewed command
-to `verify` and the full template to `fast --expect` after rollback.
 
 ```bash
 node "$HOME/.codex/godpowers/bin/godpowers.js" --claude --codex --global --uninstall
-npx -y @hxp-tools/godpowers@7.4.1 --claude --codex --global
-npx -y @hxp-tools/godpowers@7.4.1 doctor
+npx -y @hxp-tools/godpowers@7.4.2 --claude --codex --global
+npx -y @hxp-tools/godpowers@7.4.2 doctor
 ```
 
 Keep published versions and tags intact. Release a fix as a new version.

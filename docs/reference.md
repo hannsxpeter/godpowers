@@ -20,12 +20,12 @@ report registration even when a hook still needs approval.
 ### Install from a tag
 
 To use a specific release before it reaches npm, clone its tag into a
-new directory. These commands install 7.4.2 for both hosts and check the
+new directory. These commands install 7.4.3 for both hosts and check the
 result. The installer runs directly from source with Node.js 18 or later.
 
 ```bash
-git clone --depth 1 --branch v7.4.2 https://github.com/hannsxpeter/godpowers.git godpowers-7.4.2
-cd godpowers-7.4.2
+git clone --depth 1 --branch v7.4.3 https://github.com/hannsxpeter/godpowers.git godpowers-7.4.3
+cd godpowers-7.4.3
 node bin/godpowers.js --version
 node bin/godpowers.js --claude --codex --global
 node bin/godpowers.js doctor

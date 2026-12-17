@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.4.3] - 2026-12-17
+
+### Documentation
+
+- The npm package, Claude Code plugin and marketplace listing now use the
+  same description as the GitHub repository.
+- The README explains how Godpowers works and shows how to diagnose a
+  problem, request a fix and resume work in a new session.
+
 ## [7.4.2] - 2026-12-17
 
 ### Fixed
