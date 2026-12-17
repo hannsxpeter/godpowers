@@ -13,12 +13,13 @@ updated: 2026-12-17
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
-- PR #106 merged as 4a8d506. Godpowers 7.4.0 adds read-only catch-up and per-turn checks of local refs and project notes.
-- The comparison with 7.3.0 in docs/behavior-eval.md predates the new prompt hook.
+- PR #106 merged as 4a8d506. Tag v7.4.0 points to 979980f. The package built from that tag passed hook checks on Claude Code and Codex.
+- GitHub Actions run 50100541983 passed verification and stopped at npm with ENEEDAUTH. The registry still lists 7.3.0.
+- The comparison in docs/behavior-eval.md predates the new prompt hook.
 
 ## Next
-- Follow CONTRIBUTING.md to publish v7.4.0 through the tag workflow and confirm the package and both host installations.
-- Keep the separate feat/feedback-loop work out of this release.
+- Confirm the npm trusted publisher for @hxp-tools/godpowers per CONTRIBUTING.md. If 7.4.0 is still absent, rerun the failed job at https://github.com/hannsxpeter/godpowers/actions/runs/50100541983 on the existing tag.
+- Verify latest, test a clean install, then publish the GitHub release with the 7.4.0 changelog and verdict from 979980f.
 
 ## Risks
 - [ ] low: Windows behavior (process-tree kill, argument quoting) is untested
@@ -27,5 +28,6 @@ Keep Godpowers a small, verified core: durable project state, checks bound to ex
 - [ ] medium: a --local install follows symlinked .claude/, .codex/, or skills folders shipped by the repository and writes or prunes outside the project, lib/install.js copySkills, copyAgents, pruneOwned
 - [ ] medium: hook commands and installed skill text wrap the CLI path in plain double quotes, so a directory name with $() or a double quote runs in the shell, lib/install.js hookCommand, installedCli
 - [ ] medium: on multi-user Linux the session files live in a shared os.tmpdir() folder whose owner and mode are not checked, so another user could switch off the stop gate, lib/hooks.js
-- [ ] low: 7.0.1 security pass backlog: runtime copy file modes follow umask, an empty or relative HOME gives relative hook paths, git honors core.fsmonitor from a copied repo's .git/config, the commit gate matches only plain `git commit`, a dev-only brace-expansion advisory (c8)
+- [ ] low: 7.0.1 security pass backlog: runtime copy file modes follow umask, an empty or relative HOME gives relative hook paths, git honors core.fsmonitor from a copied repo's .git/config, the commit gate matches only plain `git commit`
+- [ ] medium: the development coverage toolchain has open dependency advisories, including cross-spawn on Windows. Check Dependabot PR #105 and rerun `npm audit`. The published CLI has no runtime dependencies.
 - [ ] medium: a repository-declared verify or fast command runs when the agent calls the CLI, with no Godpowers trust step; the host permission prompt is the trust step and fast prints the command, skills/godpowers/SKILL.md, lib/fast.js
