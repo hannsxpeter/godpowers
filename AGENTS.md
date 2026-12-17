@@ -17,6 +17,8 @@ AI coding tools. `ARCHITECTURE.md` maps the modules.
 
 - **Fast** checks for a skill change are `node --test test/package.test.js test/codex-meta.test.js`
   and `npm run budget`. Run the relevant CLI suite too, such as `node --test test/handoff.test.js`.
+- For the behavioral suite, run `node --test test/behavior-*.test.js` and
+  `npm run eval:behavior` offline. Live trials use the signed-in plan.
 - **Full** checks are `npm test` and `npm run release:check` (lint, coverage,
   prompt budget, package check and production dependency audit).
 

@@ -13,6 +13,7 @@ updated: 2026-12-17
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
+- The behavioral suite compares six cases with 7.3.0. `npm run eval:behavior` previews them offline. See docs/behavior-eval.md for live runs and scoring limits.
 - The unreleased skill refresh adds read-only handoffs and checks saved steps against the checkout. See docs/stack-comparison.md for the comparison and pilot.
 - 7.3.0 is on npm as @hxp-tools/godpowers (latest, published 2026-11-23 by hand as the one allowed first publish of a new name) and is the Latest GitHub release. The command stays `godpowers`. The local Claude Code and Codex install is on 7.3.0.
 - The unscoped `godpowers` package stops at 6.3.0. The v7.1.0 and v7.2.0 tags never reached npm; their GitHub releases stay drafts.

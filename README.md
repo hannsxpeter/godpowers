@@ -198,9 +198,15 @@ in code.
 
 If you need the 6.x commands, the unscoped `godpowers@6` package still installs them
 (`npx --package godpowers@6 godpowers`). See
-[Migrating from 6.x](docs/migrating-from-6.md). Whether any workflow tool helps
-your models is an empirical question, so the repository ships an A/B harness:
-[docs/ab-eval.md](docs/ab-eval.md).
+[Migrating from 6.x](docs/migrating-from-6.md).
+
+## Compare versions
+
+Run `npm run eval:behavior` in the repository to preview six paired cases
+without calling a model. The [behavioral suite](docs/behavior-eval.md)
+compares 7.3.0 with a candidate on handoffs, debugging, performance and
+autonomous work. For a comparison with and without Godpowers on your own
+backlog, use the [A/B harness](docs/ab-eval.md).
 
 ## Limits
 

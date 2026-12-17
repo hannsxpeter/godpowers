@@ -1,5 +1,8 @@
 # A/B harness
 
+For a repeatable comparison against 7.3.0 on the same six small projects,
+see the [behavioral suite](behavior-eval.md).
+
 `scripts/ab-eval.js` runs the same tasks with and without Godpowers so you can
 see whether it helps your models, and what it costs.
 

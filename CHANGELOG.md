@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `godpowers status --handoff [--json]` shows the branch, HEAD, changed paths,
   current evidence and saved next step without writing a handoff file.
+- The repository's [behavioral suite](docs/behavior-eval.md) compares six
+  tasks against Godpowers 7.3.0. `npm run eval:behavior` previews the plan
+  offline. Live comparisons require an explicit `--live`.
 
 ### Changed
 

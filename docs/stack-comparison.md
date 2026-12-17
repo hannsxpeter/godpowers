@@ -45,6 +45,9 @@ acceptance test and missed the same misspelled flag.
 
 ## How to check the skill
 
+The [behavioral suite](behavior-eval.md) now runs the CSV handoff and
+five related cases against 7.3.0 and a candidate commit.
+
 Use a fresh session per request. Inspect the actions as well as the reply.
 These are cases to try when editing the skill, separate from the automated
 [CLI tests](../test/handoff.test.js).

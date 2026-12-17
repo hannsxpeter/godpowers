@@ -38,7 +38,7 @@ skills/<name>/SKILL.md  8 commands plus the shared `godpowers` skill
 agents/<name>.md      4 optional subagents
 hooks/hooks.json      hook registration for the Claude Code plugin
 .claude-plugin/       plugin and marketplace manifests
-scripts/              test runner, text lint, package check, A/B harness
+scripts/              test runner, text lint, package check, A/B and behavioral evaluations
 test/                 node:test suites
 ```
 
