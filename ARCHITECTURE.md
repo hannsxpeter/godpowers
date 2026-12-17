@@ -68,6 +68,7 @@ test/                 node:test suites
 | `prose.js` | Advisory prose notes for PLAN.md and DECISIONS.md |
 | `status.js` | Status view, session brief and the opt-in handoff comparing the working snapshot with HEAD |
 | `hooks.js` | SessionStart, UserPromptSubmit, Stop, and PreToolUse handlers for Claude Code and Codex |
+| `private-temp.js` | Validate ownership, permissions and file types for hook storage |
 | `turn.js` | Local Git reads and per-session change detection for the prompt hook |
 | `context.js` | The AGENTS.md note and removal of 6.x instruction blocks |
 | `init.js` | Project setup and check-command detection |
@@ -213,8 +214,8 @@ The installer registers four command hooks. Claude Code gets them in
 `git commit`. Codex gets them in `hooks.json`. Both hosts send the same JSON on
 stdin.
 
-- **SessionStart** stores the starting snapshot in the temp directory, keyed
-  by project and session, and prints a brief. The brief treats the saved
+- **SessionStart** atomically saves the starting snapshot in a per-user
+  temporary directory, keyed by project and hashed session ID, and prints a brief. The brief treats the saved
   Next as context and warns if the last commit left an older note in place.
 - **UserPromptSubmit** compares a separate, small record of [project
   changes](docs/reference.md#changes-between-turns) with the previous
@@ -247,6 +248,11 @@ as system messages.
 
 ## Install
 
+The CLI checks all selected hosts before writing. With `--local`, it resolves
+the project root and refuses to traverse symlinks beneath it. Claude Code
+local and plugin hooks pass script paths in an argument vector. Generated
+POSIX shell commands escape path metacharacters.
+
 `install.install(host)` first validates the host's settings or hooks file, then
 removes 6.x leftovers and copies skills and agents. Claude Code and Codex
 get skill directories. Other hosts get flat files. For Codex only, the
@@ -262,10 +268,10 @@ fails), so a reinstall from the copy itself works and a failed install leaves a
 working copy. On Claude Code and Codex the installed skills and agents call that
 copy by path instead of `npx`. The installer only touches entries named `god`,
 `god-*`, or `godpowers`, hook commands that run `godpowers.js hook`, and
-registrations of 6.x hook scripts that no longer exist. It writes settings
-through symlinks using an exclusively created temp file, keeps their
-permissions, and refuses a file that is not valid JSON or has an unexpected
-`hooks` shape.
+registrations of 6.x hook scripts that no longer exist. It updates settings
+through an exclusively created temp file, preserves their permissions, and
+refuses invalid JSON or an unexpected `hooks` shape. Global installs resolve
+settings symlinks before writing.
 
 ## Tests and budgets
 

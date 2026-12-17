@@ -256,7 +256,8 @@ test('without a usable key the check still runs and records, and nothing is reus
 });
 
 test('redact masks Basic credentials, Google API keys, and quoted secret values in full', () => {
-  assert.equal(evidence.redact('curl -H "Authorization: Basic dXNlcjpwYXNzd29yZA==" https://x.test'), 'curl -H "Authorization: Basic [redacted]" https://x.test');
+  const basic = Buffer.from('user:password').toString('base64');
+  assert.equal(evidence.redact(`curl -H "Authorization: Basic ${basic}" https://x.test`), 'curl -H "Authorization: Basic [redacted]" https://x.test');
   assert.equal(evidence.redact('authorization=basic dXNlcjpwYXNz'), 'authorization=basic [redacted]');
   assert.equal(evidence.redact(`key=AIza${'B'.repeat(35)} next`), 'key=[redacted] next');
   assert.equal(evidence.redact(`AIza${'a1_-'.repeat(8)}xyz`), '[redacted]');

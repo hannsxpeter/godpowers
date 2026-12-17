@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 const hooks = require('../lib/hooks');
 const evidence = require('../lib/evidence');
@@ -32,6 +34,23 @@ test('session-start prints a brief for 7.x, a hint for 6.x, and nothing elsewher
   write(v6, '.godpowers/state.json', '{}');
   assert.match(run('session-start', { cwd: v6, session_id: sessionId() }), /6\.x layout/);
   assert.equal(run('session-start', { cwd: tempDir(), session_id: sessionId() }), null);
+});
+
+test('session-start keeps the project brief when baseline storage is unavailable', t => {
+  const root = v7Repo();
+  const id = sessionId();
+  const file = hooks.sessionPath(root, id);
+  const rename = fs.renameSync;
+  t.mock.method(fs, 'renameSync', (source, destination) => {
+    if (destination === file) throw new Error('private storage error detail');
+    return rename(source, destination);
+  });
+  const brief = run('session-start', { cwd: root, session_id: id });
+  assert.match(brief, /^Godpowers: demo/);
+  assert.match(brief, /Recorded Next \(context only\): Run \/god with the goal/);
+  assert.match(brief, /^Warning: Godpowers could not save the Stop session baseline\.$/m);
+  assert.doesNotMatch(brief, /private storage error detail/);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), []);
 });
 
 test('session-start flags an older saved Next without claiming the step is finished', t => {
@@ -132,4 +151,178 @@ test('old session files are pruned', () => {
   fs.utimesSync(file, old, old);
   hooks.pruneSessions();
   assert.equal(fs.existsSync(file), false);
+});
+
+const posixTest = (name, body) => test(name, { skip: typeof process.getuid !== 'function' }, body);
+
+posixTest('session storage is scoped to the current user and refuses unsafe directories', () => {
+  const root = v7Repo();
+  const id = sessionId();
+  const file = hooks.sessionPath(root, id);
+  const projectDir = path.dirname(file);
+  const dir = path.dirname(projectDir);
+  assert.equal(path.basename(dir), `godpowers-sessions-${process.getuid()}`);
+  hooks.writeSession(root, id, { baseline: null });
+  for (const privateDir of [dir, projectDir]) {
+    assert.equal(fs.statSync(privateDir).mode & 0o777, 0o700);
+    fs.chmodSync(privateDir, 0o777);
+    try {
+      assert.equal(hooks.readSession(root, id), null);
+      assert.throws(() => hooks.writeSession(root, id, { baseline: 'changed' }), /unsafe.*directory/i);
+      assert.match(run('session-start', { cwd: root, session_id: id }), /Warning: Godpowers could not save the Stop session baseline/);
+    } finally {
+      fs.chmodSync(privateDir, 0o700);
+    }
+    assert.deepEqual(hooks.readSession(root, id), { baseline: null });
+  }
+  fs.chmodSync(os.tmpdir(), 0o777);
+  try {
+    assert.equal(hooks.readSession(root, id), null);
+    assert.throws(() => hooks.writeSession(root, id, {}), /unsafe.*directory/i);
+  } finally {
+    fs.chmodSync(os.tmpdir(), 0o700);
+  }
+});
+
+posixTest('session storage skips unsafe files and paths during reads, writes, and pruning', () => {
+  const root = v7Repo();
+  const id = sessionId();
+  const file = hooks.sessionPath(root, id);
+  const projectDir = path.dirname(file);
+  const dir = path.dirname(projectDir);
+  const outside = tempDir();
+  const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+  const untouched = path.join(outside, path.basename(file));
+  fs.writeFileSync(untouched, '{"baseline":null}', { mode: 0o600 });
+  fs.utimesSync(untouched, old, old);
+  fs.mkdirSync(dir, { mode: 0o700 });
+  fs.symlinkSync(outside, projectDir, 'dir');
+  assert.equal(hooks.readSession(root, id), null);
+  assert.throws(() => hooks.writeSession(root, id, {}), /unsafe.*directory/i);
+  hooks.pruneSessions();
+  assert.equal(fs.readFileSync(untouched, 'utf8'), '{"baseline":null}');
+  fs.unlinkSync(projectDir);
+  fs.mkdirSync(projectDir, { mode: 0o700 });
+  for (const link of [fs.symlinkSync, fs.linkSync]) {
+    link(untouched, file);
+    assert.equal(hooks.readSession(root, id), null);
+    assert.throws(() => hooks.writeSession(root, id, {}), /unsafe.*file/i);
+    hooks.pruneSessions();
+    assert.ok(fs.lstatSync(file));
+    fs.unlinkSync(file);
+  }
+  hooks.writeSession(root, id, { baseline: null });
+  fs.chmodSync(file, 0o666);
+  fs.utimesSync(file, old, old);
+  assert.equal(hooks.readSession(root, id), null);
+  assert.throws(() => hooks.writeSession(root, id, {}), /unsafe.*file/i);
+  hooks.pruneSessions();
+  assert.equal(fs.readFileSync(file, 'utf8'), '{"baseline":null}');
+  write(root, 'src/app.js', 'edited');
+  const stop = run('stop', { cwd: root, session_id: id, turn_id: 'finish' });
+  assert.match(stop.systemMessage, /stop hook error/);
+  assert.equal(stop.decision, undefined);
+});
+
+posixTest('session reads and writes refuse entries attributed to a different user', t => {
+  const root = tempDir();
+  const id = sessionId();
+  hooks.writeSession(root, id, { baseline: null });
+  const file = hooks.sessionPath(root, id);
+  const lstat = fs.lstatSync;
+  let foreign;
+  t.mock.method(fs, 'lstatSync', (target, options) => {
+    const stat = lstat(target, options);
+    if (target === foreign) stat.uid = options?.bigint ? stat.uid + 1n : stat.uid + 1;
+    return stat;
+  });
+  for (const target of [path.dirname(path.dirname(file)), path.dirname(file), file]) {
+    foreign = target;
+    assert.equal(hooks.readSession(root, id), null);
+    assert.throws(() => hooks.writeSession(root, id, {}), /unsafe session/i);
+  }
+  foreign = undefined;
+  assert.deepEqual(hooks.readSession(root, id), { baseline: null });
+});
+
+posixTest('session reads refuse a file replaced between the path check and open', t => {
+  const root = tempDir();
+  const id = sessionId();
+  hooks.writeSession(root, id, { baseline: null });
+  const file = hooks.sessionPath(root, id);
+  const other = path.join(root, 'other.json');
+  fs.writeFileSync(other, '{"baseline":"replacement"}', { mode: 0o600 });
+  const open = fs.openSync;
+  t.mock.method(fs, 'openSync', (target, flags, mode) => open(target === file ? other : target, flags, mode));
+  assert.equal(hooks.readSession(root, id), null);
+});
+
+test('session storage refuses relative and filesystem root temp paths', t => {
+  const root = tempDir();
+  const actualTemp = os.tmpdir();
+  const filesystemRoot = path.parse(actualTemp).root;
+  const tempDescriptor = Object.getOwnPropertyDescriptor(os, 'tmpdir');
+  const realpath = fs.realpathSync;
+  t.mock.method(fs, 'realpathSync', directory => directory === filesystemRoot ? filesystemRoot : realpath(directory));
+  const mkdir = t.mock.method(fs, 'mkdirSync', () => {
+    throw new Error('Refused temporary paths must never reach mkdir');
+  });
+  try {
+    for (const unsafe of ['relative-temp', filesystemRoot]) {
+      Object.defineProperty(os, 'tmpdir', { ...tempDescriptor, value: () => unsafe });
+      assert.equal(hooks.readSession(root, 'id'), null);
+      assert.throws(() => hooks.writeSession(root, 'id', {}), /unsafe temporary directory/i);
+      assert.doesNotThrow(() => hooks.pruneSessions());
+      assert.equal(mkdir.mock.callCount(), 0);
+      assert.deepEqual(fs.readdirSync(actualTemp), [path.basename(root)]);
+    }
+  } finally {
+    Object.defineProperty(os, 'tmpdir', tempDescriptor);
+  }
+});
+
+test('session writes discard partial scratch data and preserve the previous baseline', t => {
+  const root = tempDir();
+  const id = sessionId();
+  hooks.writeSession(root, id, { baseline: null });
+  const file = hooks.sessionPath(root, id);
+  const write = fs.writeFileSync;
+  const writeFailure = new Error('session write failure');
+  t.mock.method(fs, 'writeFileSync', (target, data) => {
+    if (typeof target === 'number') {
+      write(target, 'partial data');
+      throw writeFailure;
+    }
+    return write(target, data);
+  });
+  assert.throws(() => hooks.writeSession(root, id, { baseline: 'next' }), error => error === writeFailure);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), [path.basename(file)]);
+  assert.deepEqual(hooks.readSession(root, id), { baseline: null });
+});
+
+test('session writes preserve the storage error when scratch cleanup fails', t => {
+  const root = tempDir();
+  const id = sessionId();
+  const file = hooks.sessionPath(root, id);
+  const renameFailure = new Error('session rename failure');
+  const rename = fs.renameSync;
+  const unlink = fs.unlinkSync;
+  let scratch;
+  t.mock.method(fs, 'renameSync', (source, destination) => {
+    if (destination === file) {
+      scratch = source;
+      throw renameFailure;
+    }
+    return rename(source, destination);
+  });
+  const mock = t.mock.method(fs, 'unlinkSync', target => {
+    if (target === scratch) throw new Error('scratch cleanup failure');
+    return unlink(target);
+  });
+  try {
+    assert.throws(() => hooks.writeSession(root, id, {}), error => error === renameFailure);
+  } finally {
+    mock.mock.restore();
+    if (scratch) unlink(scratch);
+  }
 });

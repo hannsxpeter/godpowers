@@ -6,7 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/godpowers.js\" hook session-start",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/godpowers.js", "hook", "session-start"],
             "timeout": 20
           }
         ]
@@ -17,7 +18,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/godpowers.js\" hook user-prompt-submit",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/godpowers.js", "hook", "user-prompt-submit"],
             "timeout": 3
           }
         ]
@@ -28,7 +30,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/godpowers.js\" hook stop",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/godpowers.js", "hook", "stop"],
             "timeout": 120
           }
         ]
@@ -41,7 +44,8 @@
           {
             "type": "command",
             "if": "Bash(git *)",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/godpowers.js\" hook pre-tool-use",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/godpowers.js", "hook", "pre-tool-use"],
             "timeout": 60
           }
         ]

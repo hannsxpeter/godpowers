@@ -9,7 +9,7 @@ evidence about what works.
 ```bash
 git clone https://github.com/hannsxpeter/godpowers.git
 cd godpowers
-npm ci
+npm ci --ignore-scripts
 npm test
 ```
 
@@ -25,8 +25,9 @@ npm run release:check
 ```
 
 The release check runs lint, coverage, prompt budgets, package checks and
-`npm audit --omit=dev`. Coverage must reach 90% of lines and 75% of
-branches in `lib/`. Run `npm audit` separately to check development tools.
+`npm audit --include=dev`. Coverage must reach 90% of lines and 75% of
+branches in `lib/`. Use Node 22.12 or later in the 22.x line for the
+coverage toolchain. The CLI still supports Node 18.
 For documentation changes, check local links and try new commands in a
 temporary checkout with a disposable home directory.
 
@@ -70,7 +71,9 @@ Say what changed and why in the body when it is not obvious.
    save `node bin/godpowers.js verdict` for the release notes.
 4. Run `git tag v<version> && git push origin v<version>` on that commit.
    The publish workflow checks the tag against `package.json` and `main`, runs
-   the release check again, and publishes with provenance. Never run
+   the release check again, and publishes with provenance on a fresh runner.
+   Only that runner receives the GitHub OIDC permission. It uses the exact
+   tagged commit, skips lifecycle scripts and installs no development tools. Never run
    `npm publish` by hand.
 5. Confirm `npm view @hxp-tools/godpowers@latest version` matches the tag
    and smoke-test a clean install. Create the GitHub release with
@@ -84,7 +87,7 @@ If the registry rejected the workflow with `ENEEDAUTH`, check the
 [package settings](https://www.npmjs.com/package/@hxp-tools/godpowers/access).
 The trusted publisher must match GitHub Actions, repository
 `hannsxpeter/godpowers`, workflow `publish.yml`, no environment and
-direct publishing enabled. Leave the repository secret `NPM_TOKEN` unset.
+direct publishing enabled. The workflow uses OIDC only.
 Complete npm's security challenge and confirm the saved connection appears
 on the package page. Signing in alone does not authorize GitHub Actions.
 
@@ -130,6 +133,12 @@ Keep published versions and tags intact. Release a fix as a new version.
 
 Dependabot is enabled. Merge its pull requests rather than adding npm
 `overrides`, unless the patched version is outside every declared range.
+
+`test-exclude@8.0.0` requires `glob` 13 and `minimatch` 10. Fixes for
+the open advisories require `glob` 14.0.6 or later and `minimatch` 11.0.8
+or later. The overrides apply only to that version of `test-exclude`.
+When updating `c8`, check `npm ls glob minimatch`, remove the overrides
+if the resolved dependencies are patched, and run `npm run release:check`.
 
 ## Getting help and reporting bugs
 
