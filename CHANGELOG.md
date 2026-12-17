@@ -7,8 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Corrected setup and executor examples to pass the reviewed command to
-  `verify` and the exact template to `fast --expect`.
+## [7.4.2] - 2026-12-17
+
+### Fixed
+
+- `/god-init` now shows how to pass the reviewed check to `verify`. The
+  executor shows the exact template required by `fast --expect`. For example,
+  use `godpowers verify "npm test"` and `godpowers fast --expect 'eslint {files}'`
+  in a project configured for those commands.
+- Archived ten historical records from a parallel branch of this repository's
+  evidence ledger. Both histories retain their original digests. The repair
+  clears the warning in this checkout and leaves other projects' ledgers alone.
+
+### Documentation
+
+- Updated the quick start, release badges and upgrade instructions. Rerun
+  the installer to refresh the skills and agents in each host.
 
 ## [7.4.1] - 2026-12-17
 

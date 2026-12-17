@@ -1,7 +1,7 @@
 {
   "name": "@hxp-tools/godpowers",
-  "version": "7.4.1",
-  "description": "Project memory, read-only handoffs and checks tied to the current code. Eight commands and four agents, with hooks for Claude Code and Codex.",
+  "version": "7.4.2",
+  "description": "Git-backed project memory for Claude Code and Codex. Catch stale handoffs and see which checks passed on the current code.",
   "bin": {
     "godpowers": "./bin/godpowers.js"
   },
