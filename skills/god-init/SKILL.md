@@ -10,4 +10,4 @@ description: Use for /god-init, "set up godpowers", or when /god finds no projec
    - If the project is already set up: say so and stop.
 2. Otherwise run `npx -y @hxp-tools/godpowers@7 init`. Add `--verify "<command>"` when the check command is not detected, and `--no-agents-md` if the user does not want the short note in AGENTS.md.
 3. Fill in STATE.md: the Goal (one or two sentences, in the user's words) and Next. Ask one question only if you cannot infer the goal.
-4. Run `npx -y @hxp-tools/godpowers@7 verify` once to prove the check command works, then `npx -y @hxp-tools/godpowers@7 doctor` to confirm the hooks are registered. Report anything missing with its fix.
+4. Review the check and its scripts. Run `npx -y @hxp-tools/godpowers@7 verify "<command>"` with that command, then `npx -y @hxp-tools/godpowers@7 doctor` to check hook registration. Report anything missing with its fix.

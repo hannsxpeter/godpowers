@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Corrected setup and executor examples to pass the reviewed command to
+  `verify` and the exact template to `fast --expect`.
+
 ## [7.4.1] - 2026-12-17
 
 ### Changed

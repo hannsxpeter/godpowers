@@ -33,6 +33,7 @@ test('every agent has a name, description, and tools, and skills only reference 
   }
   const shipped = new Set([...COMMANDS, 'godpowers', ...agents]);
   for (const rel of [...install.listSkills(SRC).map(n => `skills/${n}/SKILL.md`), ...agents.map(a => `agents/${a}.md`), 'README.md']) {
+    assert.doesNotMatch(readText(rel), /godpowers@7 (?:verify|fast(?: --hook)?)`/, `${rel} needs an explicit command or template`);
     for (const ref of readText(rel).match(/\bgod(?:-[a-z]+)+\b/g) || []) {
       assert.ok(shipped.has(ref), `${rel} references ${ref}, which is not shipped`);
     }

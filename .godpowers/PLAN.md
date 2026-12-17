@@ -14,4 +14,4 @@ Resolve the five recorded risks and ship a verified patch to both global hosts.
 - [x] 1. (behavior) Explicit commands and isolated Git reads.
 - [x] 2. (behavior) Snapshot reuse, commit reminders and session recovery.
 - [x] 3. (behavior) Host compatibility, independent review and release checks.
-- [ ] 4. (behavior) Publish 7.4.1 and validate Codex and Claude Code.
+- [x] 4. (behavior) Publish 7.4.1 and validate Codex and Claude Code.
