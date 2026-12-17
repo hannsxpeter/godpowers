@@ -47,6 +47,25 @@ function invoke(hook, shell, input) {
     { ...opts, windowsVerbatimArguments: true });
 }
 
+// A hook intentionally keeps going on a failed Git read. In CI surface the
+// failing command so a null baseline points to the underlying Windows error.
+function diagnoseSnapshot(host) {
+  const lib = path.join(cwd, host, 'godpowers/lib');
+  const scratch = require(path.join(lib, 'private-temp.js')).makePrivateScratch(cwd);
+  fs.rmdirSync(scratch);
+  const { git } = require(path.join(lib, 'git.js'));
+  for (const args of [
+    ['rev-parse', '--path-format=absolute', '--show-toplevel', '--absolute-git-dir',
+      '--git-path', 'index', '--git-path', 'objects', '--git-path', 'info/attributes',
+      '--git-path', 'info/exclude', '--show-object-format'],
+    ['ls-files', '--stage', '-z'], ['diff-files', '--name-only'], ['ls-files', '--others', '--exclude-standard']
+  ]) {
+    const result = git(cwd, args);
+    if (!result.ok) throw new Error('Git ' + args[0] + ' failed: ' + result.stderr);
+    if (args[0] === 'rev-parse') console.log('Windows Git paths', JSON.stringify(result.stdout));
+  }
+}
+
 function exercise(host, settings, shell) {
   const hooks = require(path.join(cwd, host, 'godpowers/lib/hooks.js'));
   const id = 'native-' + shell;
@@ -63,7 +82,9 @@ function exercise(host, settings, shell) {
     const brief = run('SessionStart');
     assert.match(brief, /^Godpowers: native-check/);
     assert.doesNotMatch(brief, /could not save/i);
-    assert.match(hooks.readSession(cwd, id).baseline.fingerprint, /^[0-9a-f]{64}$/);
+    const sessionData = hooks.readSession(cwd, id);
+    if (!sessionData?.baseline) diagnoseSnapshot(host);
+    assert.match(sessionData?.baseline?.fingerprint, /^[0-9a-f]{64}$/);
     checkAcl(dir);
     checkAcl(session);
     assert.equal(run('UserPromptSubmit').trim(), '');
