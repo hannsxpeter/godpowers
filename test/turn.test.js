@@ -17,8 +17,14 @@ function fixture(t) {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gp-turn-test-')));
   const root = path.join(base, 'project');
   const temp = path.join(base, 'temp');
+  const home = path.join(base, 'home');
   fs.mkdirSync(root);
   fs.mkdirSync(temp, { mode: 0o700 });
+  fs.mkdirSync(home, { mode: 0o700 });
+  t.mock.method(os, 'homedir', () => home);
+  if (process.platform === 'darwin') {
+    t.mock.method(require('node:child_process'), 'execFileSync', () => path.join(base, 'missing-system-temp'));
+  }
   t.after(() => fs.rmSync(base, { recursive: true }));
   const tmpVar = process.platform === 'win32' ? 'TEMP' : 'TMPDIR';
   const originalTemp = process.env[tmpVar];

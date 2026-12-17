@@ -10,6 +10,18 @@ const { git, tempDir, write, stateText, v7Repo, isolateHookFiles, allowSlowGit }
 
 test.beforeEach(isolateHookFiles);
 
+function replaceMethod(target, name, value) {
+  const original = target[name];
+  target[name] = value;
+  return () => { target[name] = original; };
+}
+
+function withoutHomeStorage(t) {
+  const missing = path.join(os.homedir(), 'missing');
+  t.after(replaceMethod(os, 'homedir', () => missing));
+  if (process.platform === 'win32') t.after(replaceMethod(os, 'userInfo', () => ({ homedir: missing })));
+}
+
 let counter = 0;
 const sessionId = () => `test-${process.pid}-${Date.now()}-${counter++}`;
 const run = (event, input) => {
@@ -37,6 +49,7 @@ test('session-start prints a brief for 7.x, a hint for 6.x, and nothing elsewher
 });
 
 test('session-start keeps the project brief when baseline storage is unavailable', t => {
+  if (process.getuid) withoutHomeStorage(t);
   const root = v7Repo();
   const id = sessionId();
   const file = hooks.sessionPath(root, id);
@@ -77,7 +90,7 @@ test('stop nudges once per tree, in the shape each host expects', async () => {
   assert.match(repeat.systemMessage, /without a passing check/);
   assert.equal(run('stop', { cwd: root, session_id: id, stop_hook_active: false }), null, 'a later turn on the same code is not nudged again');
   const file = hooks.sessionPath(root, id);
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  if (process.getuid) assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   const codexId = sessionId();
   run('session-start', { cwd: root, session_id: codexId });
   write(root, 'src/app.js', 'module.exports = 3;\n');
@@ -155,7 +168,8 @@ test('old session files are pruned', () => {
 
 const posixTest = (name, body) => test(name, { skip: typeof process.getuid !== 'function' }, body);
 
-posixTest('session storage is scoped to the current user and refuses unsafe directories', () => {
+posixTest('session storage is scoped to the current user and refuses unsafe directories', t => {
+  withoutHomeStorage(t);
   const root = v7Repo();
   const id = sessionId();
   const file = hooks.sessionPath(root, id);
@@ -184,7 +198,8 @@ posixTest('session storage is scoped to the current user and refuses unsafe dire
   }
 });
 
-posixTest('session storage skips unsafe files and paths during reads, writes, and pruning', () => {
+posixTest('session storage skips unsafe files and paths during reads, writes, and pruning', t => {
+  withoutHomeStorage(t);
   const root = v7Repo();
   const id = sessionId();
   const file = hooks.sessionPath(root, id);
@@ -225,6 +240,7 @@ posixTest('session storage skips unsafe files and paths during reads, writes, an
 });
 
 posixTest('session reads and writes refuse entries attributed to a different user', t => {
+  withoutHomeStorage(t);
   const root = tempDir();
   const id = sessionId();
   hooks.writeSession(root, id, { baseline: null });
@@ -258,12 +274,11 @@ posixTest('session reads refuse a file replaced between the path check and open'
 });
 
 test('session storage refuses relative and filesystem root temp paths', t => {
+  withoutHomeStorage(t);
   const root = tempDir();
   const actualTemp = os.tmpdir();
   const filesystemRoot = path.parse(actualTemp).root;
   const tempDescriptor = Object.getOwnPropertyDescriptor(os, 'tmpdir');
-  const realpath = fs.realpathSync;
-  t.mock.method(fs, 'realpathSync', directory => directory === filesystemRoot ? filesystemRoot : realpath(directory));
   const mkdir = t.mock.method(fs, 'mkdirSync', () => {
     throw new Error('Refused temporary paths must never reach mkdir');
   });
@@ -271,7 +286,8 @@ test('session storage refuses relative and filesystem root temp paths', t => {
     for (const unsafe of ['relative-temp', filesystemRoot]) {
       Object.defineProperty(os, 'tmpdir', { ...tempDescriptor, value: () => unsafe });
       assert.equal(hooks.readSession(root, 'id'), null);
-      assert.throws(() => hooks.writeSession(root, 'id', {}), /unsafe temporary directory/i);
+      assert.throws(() => require('../lib/private-temp').tempRoot(process.getuid?.()), /unsafe temporary directory/i);
+      assert.throws(() => hooks.writeSession(root, 'id', {}), process.getuid ? /unsafe temporary directory/i : /ENOENT/);
       assert.doesNotThrow(() => hooks.pruneSessions());
       assert.equal(mkdir.mock.callCount(), 0);
       assert.deepEqual(fs.readdirSync(actualTemp), [path.basename(root)]);
@@ -282,6 +298,7 @@ test('session storage refuses relative and filesystem root temp paths', t => {
 });
 
 test('session writes discard partial scratch data and preserve the previous baseline', t => {
+  if (process.getuid) withoutHomeStorage(t);
   const root = tempDir();
   const id = sessionId();
   hooks.writeSession(root, id, { baseline: null });
@@ -301,6 +318,7 @@ test('session writes discard partial scratch data and preserve the previous base
 });
 
 test('session writes preserve the storage error when scratch cleanup fails', t => {
+  if (process.getuid) withoutHomeStorage(t);
   const root = tempDir();
   const id = sessionId();
   const file = hooks.sessionPath(root, id);
@@ -325,4 +343,164 @@ test('session writes preserve the storage error when scratch cleanup fails', t =
     mock.mock.restore();
     if (scratch) unlink(scratch);
   }
+});
+
+posixTest('a missing temp directory uses the home baseline for resume, Stop, and pruning', t => {
+  const root = v7Repo();
+  const id = sessionId();
+  const missing = path.join(os.tmpdir(), 'missing');
+  const restoreTemp = replaceMethod(os, 'tmpdir', () => missing);
+  t.after(restoreTemp);
+  const start = () => run('session-start', { cwd: root, session_id: id, source: 'resume' });
+  const stop = active => run('stop', { cwd: root, session_id: id, turn_id: 'finish', stop_hook_active: active });
+
+  const brief = start();
+  assert.match(brief, /^Godpowers: demo/);
+  assert.doesNotMatch(brief, /could not save/);
+  const baseline = hooks.readSession(root, id).baseline;
+  const file = hooks.sessionPath(root, id);
+  const dir = path.join(os.homedir(), '.godpowers-sessions');
+  assert.equal(path.dirname(path.dirname(file)), dir);
+  assert.equal(fs.statSync(dir).mode & 0o777, 0o700);
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assert.equal(fs.existsSync(missing), false);
+
+  restoreTemp();
+  write(root, 'src/app.js', 'changed before resuming');
+  assert.doesNotMatch(start(), /could not save/);
+  assert.deepEqual(hooks.readSession(root, id).baseline, baseline);
+  assert.equal(stop(false).decision, 'block');
+  assert.match(stop(true).systemMessage, /without a passing check/);
+  assert.equal(stop(false), null);
+
+  const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+  fs.utimesSync(file, old, old);
+  hooks.pruneSessions(root);
+  assert.equal(fs.existsSync(file), false);
+});
+
+posixTest('unsafe temp storage cannot provide or receive session state when using home storage', t => {
+  const root = tempDir();
+  const id = sessionId();
+  const file = hooks.sessionPath(root, id);
+  const tempStorage = path.dirname(path.dirname(file));
+  const outside = tempDir();
+  const outsideFile = write(outside, path.relative(tempStorage, file), '{"baseline":"untrusted"}');
+  fs.chmodSync(path.dirname(outsideFile), 0o700);
+  fs.chmodSync(outsideFile, 0o600);
+  fs.symlinkSync(outside, tempStorage, 'dir');
+  assert.equal(hooks.readSession(root, id), null);
+  assert.doesNotThrow(() => hooks.writeSession(root, id, { baseline: 'trusted' }));
+  assert.deepEqual(hooks.readSession(root, id), { baseline: 'trusted' });
+  assert.equal(fs.readFileSync(outsideFile, 'utf8'), '{"baseline":"untrusted"}');
+  fs.unlinkSync(tempStorage);
+
+  fs.chmodSync(os.tmpdir(), 0o777);
+  try {
+    assert.doesNotThrow(() => hooks.writeSession(root, 'unsafe-parent', { baseline: 'safe copy' }));
+    assert.deepEqual(hooks.readSession(root, 'unsafe-parent'), { baseline: 'safe copy' });
+    assert.equal(fs.existsSync(tempStorage), false);
+  } finally {
+    fs.chmodSync(os.tmpdir(), 0o700);
+  }
+});
+
+posixTest('a temp write failure carries the updated session forward in home storage', t => {
+  const root = tempDir();
+  const id = sessionId();
+  const baseline = { tree: 'original' };
+  hooks.writeSession(root, id, { baseline, nudged: [] });
+  const oldFile = hooks.sessionPath(root, id);
+  const rename = fs.renameSync;
+  const failure = t.mock.method(fs, 'renameSync', (source, destination) => {
+    if (destination === oldFile) throw Object.assign(new Error('storage unavailable'), { code: 'EROFS' });
+    return rename(source, destination);
+  });
+  const updated = { baseline, nudged: ['changed'] };
+  assert.doesNotThrow(() => hooks.writeSession(root, id, updated));
+  failure.mock.restore();
+  assert.deepEqual(JSON.parse(fs.readFileSync(oldFile, 'utf8')), { baseline, nudged: [] });
+  assert.deepEqual(hooks.readSession(root, id), updated);
+  assert.deepEqual(fs.readdirSync(path.dirname(oldFile)), [path.basename(oldFile)]);
+});
+
+posixTest('home fallback refuses a writable, foreign, linked or in-project home', t => {
+  const root = tempDir();
+  const id = sessionId();
+  const home = os.homedir();
+  const redirected = path.join(path.dirname(home), 'redirected');
+  fs.symlinkSync(home, redirected, 'dir');
+  const missing = path.join(os.tmpdir(), 'missing');
+  t.after(replaceMethod(os, 'tmpdir', () => missing));
+  fs.chmodSync(home, 0o777);
+  assert.throws(() => hooks.writeSession(root, id, {}));
+  fs.chmodSync(home, 0o700);
+
+  const lstat = fs.lstatSync;
+  const foreign = t.mock.method(fs, 'lstatSync', (target, options) => {
+    const stat = lstat(target, options);
+    if (target === home) stat.uid += 1;
+    return stat;
+  });
+  assert.throws(() => hooks.writeSession(root, id, {}));
+  foreign.mock.restore();
+
+  for (const unsafe of [redirected, root]) {
+    const restoreHome = replaceMethod(os, 'homedir', () => unsafe);
+    try {
+      assert.throws(() => hooks.writeSession(root, id, {}));
+      assert.equal(hooks.readSession(root, id), null);
+    } finally {
+      restoreHome();
+    }
+  }
+  assert.equal(fs.existsSync(path.join(root, '.godpowers-sessions')), false);
+  assert.equal(fs.existsSync(path.join(home, '.godpowers-sessions')), false);
+});
+
+test('macOS falls back to its private OS temp directory when configured temp and home are unsafe', {
+  skip: process.platform !== 'darwin'
+}, t => {
+  const root = tempDir();
+  const id = sessionId();
+  const systemTemp = tempDir();
+  const missing = path.join(os.tmpdir(), 'missing');
+  withoutHomeStorage(t);
+  t.after(replaceMethod(os, 'tmpdir', () => missing));
+  t.after(replaceMethod(require('node:child_process'), 'execFileSync', (cmd, args, options) => {
+    assert.equal(cmd, '/usr/bin/getconf');
+    assert.deepEqual(args, ['DARWIN_USER_TEMP_DIR']);
+    assert.ok(options.timeout > 0);
+    return `${systemTemp}\n`;
+  }));
+
+  fs.chmodSync(systemTemp, 0o775);
+  assert.throws(() => hooks.writeSession(root, id, {}));
+  assert.equal(fs.existsSync(path.join(systemTemp, '.godpowers-sessions')), false);
+  fs.chmodSync(systemTemp, 0o700);
+  hooks.writeSession(root, id, { baseline: 'system copy' });
+  assert.equal(path.dirname(path.dirname(hooks.sessionPath(root, id))), path.join(systemTemp, '.godpowers-sessions'));
+  assert.deepEqual(hooks.readSession(root, id), { baseline: 'system copy' });
+});
+
+posixTest('private Git scratch stays outside the checkout and uses home when temp cannot be used', () => {
+  const { makePrivateScratch } = require('../lib/private-temp');
+  const checkout = tempDir();
+  const temp = os.tmpdir();
+  const home = os.homedir();
+  const primary = makePrivateScratch(checkout);
+  assert.equal(path.dirname(primary), temp);
+  assert.equal(fs.statSync(primary).mode & 0o777, 0o700);
+
+  for (const invalid of [checkout, path.join(temp, 'missing')]) {
+    const restoreTemp = replaceMethod(os, 'tmpdir', () => invalid);
+    try {
+      const scratch = makePrivateScratch(checkout);
+      assert.equal(path.dirname(scratch), home);
+      assert.equal(fs.statSync(scratch).mode & 0o777, 0o700);
+    } finally {
+      restoreTemp();
+    }
+  }
+  assert.deepEqual(fs.readdirSync(checkout), []);
 });

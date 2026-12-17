@@ -21,6 +21,8 @@ AI coding tools. `ARCHITECTURE.md` maps the modules.
   `npm run eval:behavior` offline. Live trials use the signed-in plan.
 - **Full** checks are `npm test` and `npm run release:check` (lint, coverage,
   prompt budget, package check and dependency audit including development tools).
+- Windows CI runs `node scripts/check-windows.js` for native hook quoting and
+  session permissions. Run it only on Windows.
 
 Use `node bin/godpowers.js status --handoff` to exercise this checkout.
 An older global `godpowers` can shadow the npm command inside this repository.

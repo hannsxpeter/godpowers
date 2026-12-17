@@ -11,9 +11,18 @@ function tempDir(prefix = 'gp-test-') {
 }
 
 function isolateHookFiles(t) {
-  const scratch = tempDir('gp-hook-test-');
+  const base = tempDir('gp-hook-test-');
+  const scratch = path.join(base, 'temp');
+  const home = path.join(base, 'home');
+  fs.mkdirSync(scratch, { mode: 0o700 });
+  fs.mkdirSync(home, { mode: 0o700 });
   t.mock.method(os, 'tmpdir', () => scratch);
-  t.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
+  t.mock.method(os, 'homedir', () => home);
+  if (process.platform === 'win32') t.mock.method(os, 'userInfo', () => ({ homedir: home }));
+  if (process.platform === 'darwin') {
+    t.mock.method(require('node:child_process'), 'execFileSync', () => path.join(base, 'missing-system-temp'));
+  }
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
 }
 
 // The advisory skips a slow Git call in production. Test the result of

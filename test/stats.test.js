@@ -82,7 +82,7 @@ test('the empty ledger gives zeros and n/a', () => {
 test('stats through the CLI', async () => {
   const root = v7Repo({ verify: 'node -e 0' });
   assert.match((await run(['stats'], { cwd: root })).out, /0 runs/);
-  await run(['verify'], { cwd: root });
+  await run(['verify', 'node -e 0'], { cwd: root });
   const json = JSON.parse((await run(['stats', '--json'], { cwd: root })).out);
   assert.equal(json.check.runs, 1);
   assert.equal(json.check.passes, 1);

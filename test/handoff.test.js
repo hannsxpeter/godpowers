@@ -197,7 +197,7 @@ test('handoff distinguishes detached, unborn, no Git, and unavailable path maps'
 test('handoff keeps current evidence separate from earlier trees and withholds it on ledger errors', async t => {
   const verify = 'node -e "console.log(\'private check output\')"';
   const root = fixture(t, v7Repo({ verify }));
-  await record(root, 'verify');
+  await record(root, 'verify', verify);
   await record(root, 'record', 'review', '--pass', '--summary', 'private review notes');
   await record(root, 'record', 'harden', '--fail', '--summary', 'private harden notes');
   await record(root, 'record', 'ship', '--pass', '--summary', 'private ship notes');
@@ -264,7 +264,7 @@ test('handoff preserves the uninitialized and legacy layout hints', async t => {
 test('handoff keeps a failed declared check visible after a different command passes', async t => {
   const verified = 'node -e "process.exit(1)"';
   const root = fixture(t, v7Repo({ verify: verified }));
-  const failed = await run(['verify'], { cwd: root });
+  const failed = await run(['verify', verified], { cwd: root });
   assert.equal(failed.code, 1);
   await record(root, 'verify', 'node -e "process.exit(0)"');
   assert.equal((await handoff(root)).evidence.current.check, 'fail');
@@ -277,7 +277,7 @@ test('handoff keeps a failed declared check visible after a different command pa
 test('handoff does not claim a pass from a check that changed the code it ran on', async t => {
   const verify = 'node -e "require(\'fs\').writeFileSync(\'src/app.js\', \'changed\')"';
   const root = fixture(t, v7Repo({ verify }));
-  await record(root, 'verify');
+  await record(root, 'verify', verify);
   assert.equal(read(root, 'src/app.js'), 'changed');
   write(root, 'src/app.js', 'module.exports = 1;\n');
   const info = await handoff(root);

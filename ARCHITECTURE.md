@@ -56,7 +56,7 @@ test/                 node:test suites
 | `docs.js` | What counts as documentation (for the stop gate's allowance and the low tier only): the built-in rule, which the `docs:` setting can only narrow, and STATE.md as committed at a baseline |
 | `git.js` | Read-only snapshots and the tree fingerprint, changed paths, release base, diffs, lines removed since HEAD, and `readAt` (a file at a commit: absent is null, unreadable throws) |
 | `evidence.js` | The evidence ledger: run and record checks, reuse, waivers, attestations, chain |
-| `fast.js` | The `fast` check: replaces each `{files}` (only a standalone word outside quotes, judged by a small POSIX quote scanner; anything else is refused) with `"$@"` and runs `/bin/sh -c <script> godpowers-fast <file>...`, so file names are arguments and never shell source (a command with `{files}` is refused on Windows); skips files that resolve outside the project, and runs without writing the ledger; `fast --hook` reads a PostToolUse payload, checks the edited file, and exits 2 with the output on failure |
+| `fast.js` | Matches the caller's `--expect` template before file selection, then replaces each `{files}` (only a standalone word outside quotes, judged by a small POSIX quote scanner; anything else is refused) with `"$@"` and runs `/bin/sh -c <script> godpowers-fast <file>...`, so file names are arguments and never shell source (a command with `{files}` is refused on Windows); skips files that resolve outside the project, and runs without writing the ledger; `fast --hook` reads a PostToolUse payload, checks the edited file, and exits 2 with the output on failure |
 | `reviews.js` | Review rounds since the last pass, and the three-round warning |
 | `verdict.js` | The pasteable verdict block from the ledger and git; judges like the ship gate, claims no pass on a damaged ledger, exits 0 whatever the evidence says |
 | `drift.js` | Base drift: whether the target branch changed files this change also touches, from local refs only (never fetches) |
@@ -84,14 +84,17 @@ test/                 node:test suites
 `ls-files --stage` for tracked files, `diff-files` for the ones that changed on
 disk, and `ls-files --others --exclude-standard` for untracked ones. Unchanged
 tracked files reuse the blob hash from the index. Changed and untracked files
-are hashed by `git hash-object --stdin-paths` without `-w`, so git applies the
-same filters (line endings, LFS) and hash algorithm it would use on commit.
+are hashed by `git hash-object --stdin-paths` without `-w`. A temporary Git
+directory isolates working-tree reads from configured helper commands.
+Godpowers reuses the real index and objects, Git's built-in conversions and
+the repository's hash algorithm. External filters, including Git LFS, do
+not run. Staging a transformed file can invalidate a previous check.
 Symlinks hash their target text. A clean submodule is identified by its
 commit, and a dirty submodule or nested repository is fingerprinted
-recursively. If git cannot hash a file (unreadable, or a filter that fails in a
-sandbox), it falls back to a Node hash, then to a size-and-time marker. The
+recursively. If Git cannot hash a file, Godpowers falls back to a Node
+hash, then to a size-and-time marker. The
 fingerprint is a SHA-256 over the sorted path and hash pairs, leaving out
-`.godpowers/`. Nothing is written to `.git` or the temp directory.
+`.godpowers/`. Godpowers removes private scratch metadata after each read.
 
 `evidence.verify` fingerprints before and after running the command and binds
 the record to the code as it was before. If files changed during the run, the
@@ -210,12 +213,12 @@ started still holds the output pipes.
 ## Hooks
 
 The installer registers four command hooks. Claude Code gets them in
-`settings.json`, with an `if` filter so the PreToolUse hook only starts for
-`git commit`. Codex gets them in `hooks.json`. Both hosts send the same JSON on
+`settings.json`, with a PreToolUse filter for Bash Git commands. Codex gets them in `hooks.json`. Both hosts send the same JSON on
 stdin.
 
-- **SessionStart** atomically saves the starting snapshot in a per-user
-  temporary directory, keyed by project and hashed session ID, and prints a brief. The brief treats the saved
+- **SessionStart** takes one snapshot for the brief and the initial
+  baseline. It preserves an existing baseline on resume. Session files
+  have per-user storage and hashed IDs. The brief treats the saved
   Next as context and warns if the last commit left an older note in place.
 - **UserPromptSubmit** compares a separate, small record of [project
   changes](docs/reference.md#changes-between-turns) with the previous
@@ -227,20 +230,18 @@ stdin.
   the turn with instructions: `additionalContext` on Claude Code, and
   `decision: block` on Codex. It nudges once per tree, then lets the turn end
   with a warning shown to the user.
-- **PreToolUse** runs lint when a Bash command contains `git commit` (Claude
-  Code only starts it for `git` commands), and denies the call while there are
-  errors.
+- **PreToolUse** checks direct Git commits and simple commit aliases.
+  Stop checks for lint errors after HEAD moves, even when a wrapper hides
+  the original command. One reminder covers each affected revision and tree.
 
 Hook input is read from file descriptor 0 directly. Checking
 `process.stdin.isTTY` would switch it to non-blocking mode and make large or
 late payloads read as empty.
 
-Godpowers never runs a command a repository declares from a hook. The `fast`
-and `verify` commands in STATE.md run only when the agent or the user calls the
-CLI, because an installed hook would run whatever any cloned repository
-declares, without a permission prompt. The reference (docs/reference.md) shows a PostToolUse hook
-(`godpowers fast --hook`) that users can add to a trusted repository's own
-local settings.
+Installed hooks never run checks declared in the repository. The CLI
+requires an explicit `verify` command and compares `fast --expect` with the
+exact parsed template before expanding file arguments. The optional local
+[per-edit hook](docs/reference.md#per-edit-feedback-hook) uses the same comparison.
 
 Every hook fails open. The prompt hook drops unreadable input silently
 to avoid echoing prompt fragments. Other handlers show internal errors

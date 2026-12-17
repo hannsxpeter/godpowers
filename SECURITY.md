@@ -36,24 +36,28 @@ Knowing this helps you judge the risks.
 - **Hook commands** run `node <config>/godpowers/bin/godpowers.js hook <event>`.
   Local and plugin hooks require [Claude Code 2.1.139 or later](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md#21139)
   to pass the script path directly as an argument.
-  Godpowers makes no network requests from these handlers. Local Git
-  configuration can still invoke clean filters during a snapshot. Godpowers
-  disables the Git filesystem monitor. Internal errors
-  let the turn proceed. The gates block only on a confirmed finding.
+  Snapshots disable the Git filesystem monitor and isolate Git reads
+  from external clean filters. The hooks make no network requests.
+  Internal errors let the turn proceed.
 - **Session and gate hooks** run at session start, at the end of a turn
   and before a commit. They read project files and local Git data. The
-  starting snapshot and verification reminders live in a temporary session
-  file, pruned after a week. On POSIX, Godpowers checks ownership, private
-  directory and file modes, and link counts before using session data. Unsafe
-  storage can prevent reminders. Treat hooks as guidance when enforcing policy.
+  session file holds snapshot hashes and reminders and is pruned after a
+  week. On POSIX, Godpowers validates ownership, modes and link counts.
+  It can fall back from temporary storage to `~/.godpowers-sessions` or
+  the macOS user temp directory. Windows uses the account profile and
+  its inherited permissions. If all locations fail, the brief warns that
+  the baseline could not be saved. Hooks are advisory in this case.
 - **The [prompt hook](docs/reference.md#changes-between-turns)** compares
   local Git refs and project notes on systems with POSIX ownership checks.
   It stores digests in a separate private temporary directory and never
   saves prompt text. A failure leaves the prompt unblocked.
 - **`verify` and `fast`** run shell commands with your permissions. Inspect
   the project commands in `.godpowers/STATE.md` and the scripts they call
-  before running them. The four installed hooks never invoke these checks.
-  Only enable the optional `fast --hook` in projects you trust.
+  before running them. Pass the command explicitly to `verify`. Pin a literal
+  template for `fast` using `--expect`. The pin covers command text only.
+  It cannot protect against changes to referenced scripts or dependencies.
+  The four installed hooks never invoke these checks. Enable the optional
+  per-edit hook only for a trusted project.
 - **The evidence ledger** stores the last 3,000 characters of each check's
   output. Common secret shapes (GitHub, OpenAI, Stripe, Slack, AWS, and npm
   tokens, JWTs, private keys, credentials in URLs, bearer headers, and
