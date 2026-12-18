@@ -10,4 +10,4 @@ Make all nine skills and four agents available in a standalone OpenCode install.
 
 ## Slices
 - [x] 1. (behavior) Install and diagnose standalone OpenCode skills and agents.
-- [ ] 2. (behavior) Verify migration and native discovery, then publish and check the public package.
+- [x] 2. (behavior) Verify migration and native discovery, then publish and check the public package.
