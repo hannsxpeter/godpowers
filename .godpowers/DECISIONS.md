@@ -111,3 +111,8 @@ Scope: New passing review and harden records only. Existing evidence remains rea
 Observation: Flat files under ~/.opencode passed doctor even though standalone OpenCode could not discover them.
 Decision: Write skill directories and Markdown subagents in the active profile. Check their contents and verify discovery with OpenCode in isolated homes.
 Scope: OpenCode global and project installs. Leave provider settings and other hosts alone.
+
+## 2026-12-18: Deliver project context in Grok Build
+Observation: Grok Build 2.0.15 invokes the startup and prompt hooks but drops their context. Either hook can run first.
+Decision: Queue a brief flag and fixed field labels per project and session. Reserve the full brief for the first eligible shell call, even after a text-only turn. Stop starts a new turn, so limit its fallback to fixed status and reminders. Preserve denials and verification feedback.
+Scope: Imported Claude hooks with a matching Grok event and session on systems with private POSIX turn storage.

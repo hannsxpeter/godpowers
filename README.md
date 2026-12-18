@@ -3,7 +3,7 @@
 # Godpowers
 
 [![npm version](https://img.shields.io/npm/v/%40hxp-tools%2Fgodpowers?label=npm&labelColor=101722&color=69edb8)](https://www.npmjs.com/package/@hxp-tools/godpowers)
-[![Release 7.5.2](https://img.shields.io/badge/release-v7.5.2-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.5.2)
+[![Release 7.5.3](https://img.shields.io/badge/release-v7.5.3-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.5.3)
 [![T3 Code](https://img.shields.io/badge/T3_Code-Claude_%2B_Codex-f2ebdd?labelColor=101722)](#t3-code)
 [![CI on main](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f2ebdd?labelColor=101722)](LICENSE)
@@ -31,8 +31,9 @@ In Codex, review new hooks under `/hooks`. In your repository, run
 `/god-init` in Claude Code or `$god-init` in Codex once to set up the project.
 
 See [installation options](docs/reference.md#installation) for local installs
-and other hosts. The guide covers Grok Build rules, agents and the Git
-commit check through Claude Code hooks.
+and other hosts. [Grok Build](docs/reference.md#grok-build) imports the
+Claude Code hooks for session context, commit checks and verification reminders.
+
 If you configured a [per-edit hook](docs/reference.md#per-edit-feedback-hook)
 before 7.4.1, update it to pass the reviewed template with `--expect`.
 
