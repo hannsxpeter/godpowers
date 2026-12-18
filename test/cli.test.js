@@ -354,8 +354,9 @@ test('verify, record, and gates through the CLI', async () => {
   assert.match(ship.out, /x review/);
   assert.match(ship.out, /Ship gate: BLOCKED/);
   await run(['verify', 'node -e "process.exit(0)"'], { cwd: root });
-  assert.match((await run(['record', 'review', '--pass', '--summary', 'clean'], { cwd: root })).out, /Recorded review pass/);
-  assert.equal(JSON.parse((await run(['record', 'harden', '--pass', '--summary', 'ok', '--json'], { cwd: root })).out).verdict, 'pass');
+  const tree = gitTools.treeFingerprint(root);
+  assert.match((await run(['record', 'review', '--pass', '--summary', 'clean', '--expect-tree', tree], { cwd: root })).out, /Recorded review pass/);
+  assert.equal(JSON.parse((await run(['record', 'harden', '--pass', '--summary', 'ok', '--expect-tree', tree, '--json'], { cwd: root })).out).verdict, 'pass');
   ship = await run(['gate'], { cwd: root });
   assert.equal(ship.code, 0);
   assert.match(ship.out, /Ship gate: PASS/);
@@ -420,6 +421,36 @@ test('the bin script runs as a real process', () => {
   assert.equal(bad.status, 2);
 });
 
+test('capture in one CLI process and pass the printed fingerprint literally in another', t => {
+  const root = v7Repo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const invoke = (...args) => spawnSync(process.execPath, [BIN, ...args], { cwd: root, encoding: 'utf8', timeout: 15000 });
+  const capture = invoke('fingerprint');
+  assert.equal(capture.status, 0, capture.error || capture.stderr);
+  assert.match(capture.stdout, /^[a-f0-9]{64}\r?\n$/);
+  const printed = capture.stdout.trim();
+
+  for (const kind of ['review', 'harden']) {
+    const args = ['record', kind, '--pass', '--summary', 'clean', '--json'];
+    for (const flags of [[], ['--expect-tree', '']]) {
+      const refused = invoke(...args, ...flags);
+      assert.equal(refused.status, 2, refused.error || refused.stdout);
+      assert.match(refused.stderr, /rerun the review or audit before recording a pass/);
+    }
+    const accepted = invoke(...args, '--expect-tree', printed);
+    assert.equal(accepted.status, 0, accepted.error || accepted.stderr);
+    const { tree, verdict } = JSON.parse(accepted.stdout);
+    assert.deepEqual({ tree, verdict }, { tree: printed, verdict: 'pass' });
+  }
+
+  write(root, 'src/app.js', 'edited after review');
+  const stale = invoke('record', 'review', '--pass', '--summary', 'clean', '--expect-tree', printed);
+  assert.equal(stale.status, 2, stale.error || stale.stdout);
+  assert.match(stale.stderr, /worktree changed since/);
+  const { records } = evidence.readAll(root);
+  assert.deepEqual(records.map(record => [record.kind, record.tree]), [['review', printed], ['harden', printed]]);
+});
+
 test('the prompt hook skips oversized input without consuming a pending change', t => {
   if (!process.getuid) return t.skip('requires a private POSIX marker directory');
   const root = tempDir('gp-prompt-cli-');
@@ -441,7 +472,8 @@ test('the prompt hook skips oversized input without consuming a pending change',
   assert.equal(submit('x'.repeat(2 * 1024 * 1024)), '');
   const notice = JSON.parse(submit('resume'));
   assert.equal(notice.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
-  assert.match(notice.hookSpecificOutput.additionalContext, /state/i);
+  assert.equal(notice.hookSpecificOutput.additionalContext,
+    'Godpowers: stage changed since the last observation. Check which workflow step applies.');
   assert.equal(submit('continue'), '');
 });
 
@@ -622,11 +654,12 @@ test('record review reports rounds, dismissals, and the three-round warning', as
   assert.equal(json.rounds[0].dismissed.length, 2);
   assert.match((await run(['status'], { cwd: root })).out, /Rounds:  3 failed review round\(s\) since the last pass\n3 failed review rounds/);
   assert.equal(JSON.parse((await run(['status', '--json'], { cwd: root })).out).failedReviewRounds, 3);
-  assert.match((await run(['record', 'review', '--pass', '--summary', 'clean'], { cwd: root })).out, /Review round 4 since the last pass\.\n?$/);
+  const tree = gitTools.treeFingerprint(root);
+  assert.match((await run(['record', 'review', '--pass', '--summary', 'clean', '--expect-tree', tree], { cwd: root })).out, /Review round 4 since the last pass\.\n?$/);
   const after = await run(['reviews'], { cwd: root });
   assert.match(after.out, /Last passing review: \w{7} at \S+: clean\nNo review rounds since the last pass\./);
   assert.doesNotMatch((await run(['status'], { cwd: root })).out, /Rounds:/);
-  const bad = await run(['record', 'harden', '--pass', '--summary', 'ok', '--dismiss', 'a: b'], { cwd: root });
+  const bad = await run(['record', 'harden', '--pass', '--summary', 'ok', '--expect-tree', tree, '--dismiss', 'a: b'], { cwd: root });
   assert.equal(bad.code, 2);
   assert.match(bad.err, /--dismiss only applies to record review/);
 });

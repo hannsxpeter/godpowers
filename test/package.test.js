@@ -22,6 +22,26 @@ test('every skill has a name matching its folder and a description', () => {
   }
 });
 
+test('god-status routes ordinary catch-up requests to read-only triage', () => {
+  const { data, body } = frontmatter.parse(readText('skills/god-status/SKILL.md'));
+  assert.match(data.description, /\bcatch up\b/i);
+  assert.match(data.description, /\bcatch me up\b/i);
+  assert.match(body, /outcome.*reason.*source/i);
+  assert.match(body, /continue, revise, or retire/i);
+  assert.match(body, /read-only[^.]*\bT3\b/i);
+});
+
+test('review skills retain the printed fingerprint for recording in a separate shell', () => {
+  for (const kind of ['review', 'harden']) {
+    const { body } = frontmatter.parse(readText(`skills/god-${kind}/SKILL.md`));
+    const capture = body.indexOf('`npx -y @hxp-tools/godpowers@7 fingerprint`');
+    const record = body.indexOf(`npx -y @hxp-tools/godpowers@7 record ${kind} --pass --expect-tree "<saved hash>"`);
+    assert.ok(capture >= 0 && record > capture, kind);
+    assert.match(body.slice(capture, record), /save the printed hash in the .*brief/i, kind);
+    assert.match(body.slice(record), /start a new round if the hash is lost or the worktree changed/i, kind);
+  }
+});
+
 test('every agent has a name, description, and tools, and skills only reference shipped agents and commands', () => {
   const agents = install.listAgents(SRC).map(file => file.replace(/\.md$/, ''));
   assert.deepEqual(agents, ['god-executor', 'god-planner', 'god-reviewer', 'god-security-auditor']);
@@ -63,6 +83,9 @@ test('version numbers agree across the package, plugin, marketplace, and changel
   assert.equal(plugin.version, pkg.version);
   assert.equal(market.plugins[0].version, pkg.version);
   assert.equal(market.plugins[0].name, plugin.name);
+  const readme = readText('README.md');
+  assert.ok(readme.includes(`/badge/release-v${pkg.version}-`), 'release badge version');
+  assert.ok(readme.includes(`/releases/tag/v${pkg.version})`), 'release badge link');
   assert.match(readText('CHANGELOG.md'), new RegExp(`## \\[${pkg.version.replace(/\./g, '\\.')}\\]`));
   assert.equal(pkg.dependencies, undefined, 'no production dependencies');
 });

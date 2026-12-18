@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
+const evidence = require('../lib/evidence');
 const gitTools = require('../lib/git');
 const { git, read, run, stateText, tempDir, v7Repo, write, allowSlowGit } = require('./helpers');
 
@@ -164,6 +165,8 @@ test('handoff withholds the stale note warning when a comparison would exceed th
   const large = await handoff(root);
   assert.equal(large.recordedNext, 'Review the export.');
   assert.ok(!large.warnings.includes(NEXT_WARNING));
+  assert.equal(large.outcome.status, 'unknown');
+  assert.match(large.outcome.reason, /could not be matched to HEAD/);
 });
 
 test('handoff distinguishes detached, unborn, no Git, and unavailable path maps', async t => {
@@ -174,7 +177,10 @@ test('handoff distinguishes detached, unborn, no Git, and unavailable path maps'
     state: 'detached', branch: null, head, changes: { total: 0, paths: [] }
   });
   t.mock.method(gitTools, 'headSnapshot', () => ({ fingerprint: 'known', files: null }));
-  assert.equal((await handoff(root)).git.changes, null);
+  const unknownPaths = await handoff(root);
+  assert.equal(unknownPaths.git.changes, null);
+  assert.equal(unknownPaths.outcome.status, 'unknown');
+  assert.match(unknownPaths.outcome.reason, /comparison against HEAD is unavailable/);
   assert.match(await handoff(root, false), /Working changes: unknown/);
 
   const empty = fixture(t, tempDir());
@@ -198,13 +204,15 @@ test('handoff keeps current evidence separate from earlier trees and withholds i
   const verify = 'node -e "console.log(\'private check output\')"';
   const root = fixture(t, v7Repo({ verify }));
   await record(root, 'verify', verify);
-  await record(root, 'record', 'review', '--pass', '--summary', 'private review notes');
+  await record(root, 'record', 'review', '--pass', '--summary', 'private review notes', '--expect-tree', gitTools.treeFingerprint(root));
   await record(root, 'record', 'harden', '--fail', '--summary', 'private harden notes');
   await record(root, 'record', 'ship', '--pass', '--summary', 'private ship notes');
   const display = await handoff(root, false);
   assert.match(display, /Current code evidence: check pass, review pass, harden fail, ship pass/);
   const current = await handoff(root);
   assert.deepEqual(current.evidence.current, { check: 'pass', review: 'pass', harden: 'fail', ship: 'pass' });
+  assert.equal(current.outcome.status, 'blocked');
+  assert.match(current.outcome.reason, /Security hardening failed/);
   assert.doesNotMatch(display + JSON.stringify(current), /private check output|private review notes|private harden notes|private ship notes|lastCheck/);
   write(root, 'src/app.js', 'new source content');
   const stale = await handoff(root);
@@ -227,8 +235,13 @@ test('handoff shows the default gate and an explicit gate setting in STATE.md', 
   assert.equal((await handoff(root)).gate, 'on');
   assert.match(await handoff(root, false), /^Gate: on$/m);
   write(root, STATE, read(root, STATE).replace('\nupdated:', '\ngate: off\nupdated:'));
-  assert.equal((await handoff(root)).gate, 'off');
+  const disabled = await handoff(root);
+  assert.equal(disabled.gate, 'off');
   assert.match(await handoff(root, false), /^Gate: off$/m);
+  git(root, 'commit', '-qm', 'save disabled gate', '--', STATE);
+  await verifyDemo(root);
+  assert.equal((await handoff(root)).outcome.status, 'unknown');
+  assert.match((await handoff(root)).outcome.reason, /workflow gate is disabled/);
 });
 
 test('handoff shows failed review rounds and warns at the review limit', async t => {
@@ -245,6 +258,8 @@ test('handoff shows failed review rounds and warns at the review limit', async t
   const info = await handoff(root);
   assert.equal(info.failedReviewRounds, 3);
   assert.match(info.warnings.join('\n'), warning);
+  assert.equal(info.outcome.status, 'blocked');
+  assert.match(info.outcome.reason, /review round limit/);
   fs.appendFileSync(`${root}/${LEDGER}`, 'not JSON\n');
   const corrupt = await handoff(root);
   assert.equal(corrupt.failedReviewRounds, null);
@@ -267,7 +282,10 @@ test('handoff keeps a failed declared check visible after a different command pa
   const failed = await run(['verify', verified], { cwd: root });
   assert.equal(failed.code, 1);
   await record(root, 'verify', 'node -e "process.exit(0)"');
-  assert.equal((await handoff(root)).evidence.current.check, 'fail');
+  const failure = await handoff(root);
+  assert.equal(failure.evidence.current.check, 'fail');
+  assert.equal(failure.outcome.status, 'blocked');
+  assert.match(failure.outcome.reason, /declared check failed/);
   write(root, 'src/app.js', 'new source content');
   const moved = await handoff(root);
   assert.equal(moved.evidence.current.check, 'none');
@@ -283,4 +301,257 @@ test('handoff does not claim a pass from a check that changed the code it ran on
   const info = await handoff(root);
   assert.equal(info.evidence.current.check, 'unknown');
   assert.match(info.warnings.join(' '), /changed while the recorded check ran/);
+  assert.equal(info.outcome.status, 'unknown');
+  assert.match(info.outcome.reason, /changed while/);
+});
+
+function saveOutcome(root, fields, { commit = true } = {}) {
+  write(root, STATE, read(root, STATE).replace('\nupdated:', `\n${fields}\nupdated:`));
+  if (commit) git(root, 'commit', '-qm', 'save advisory status', '--', STATE);
+}
+
+const verifyDemo = root => record(root, 'verify', 'node -e "process.exit(0)"');
+
+test('handoff keeps a positive outcome when a root or its parent has no prior state', async t => {
+  const root = fixture(t, v7Repo());
+  await verifyDemo(root);
+  assert.equal((await handoff(root)).outcome.status, 'ready', 'STATE.md was introduced at HEAD');
+
+  const first = git(root, 'commit-tree', 'HEAD^{tree}', '-m', 'first commit with state');
+  git(root, 'update-ref', 'HEAD', first);
+  assert.equal((await handoff(root)).outcome.status, 'ready', 'HEAD has no parent');
+});
+
+test('handoff withholds a positive outcome when the previous state cannot be read', async t => {
+  const root = fixture(t, v7Repo({ stage: 'done' }));
+  await verifyDemo(root);
+  git(root, 'commit', '--allow-empty', '-qm', 'leave saved state unchanged');
+  const childProcess = require('node:child_process');
+  const spawn = childProcess.spawnSync;
+  let failure;
+  const calls = t.mock.method(childProcess, 'spawnSync', (command, args, options) => {
+    const readsParent = command === 'git' && args.includes('cat-file') && args.some(arg => arg.endsWith(`^:./${STATE}`));
+    return readsParent ? failure : spawn(command, args, options);
+  });
+
+  for (failure of [
+    { status: null, error: new Error('ETIMEDOUT') },
+    { status: 128, stderr: Buffer.from('could not read object') }
+  ]) {
+    const info = await handoff(root);
+    assert.equal(info.evidence.current.check, 'pass');
+    assert.equal(info.outcome.status, 'unknown');
+    assert.match(info.outcome.reason, /previous commit/);
+    assert.ok(calls.mock.calls.some(call => call.result === failure), 'the parent read was forced to fail');
+  }
+});
+
+test('handoff at a shallow boundary withholds completion and preserves a recorded wait', async t => {
+  const source = fixture(t, v7Repo({ stage: 'done' }));
+  const clones = fixture(t, tempDir());
+  const shallow = `${clones}/neutral`;
+  git(clones, 'clone', '-q', '--depth=1', '--no-local', '--', source, shallow);
+  assert.equal(git(shallow, 'rev-parse', '--is-shallow-repository'), 'true');
+  await verifyDemo(shallow);
+  const neutral = await handoff(shallow);
+  assert.equal(neutral.evidence.current.check, 'pass');
+  assert.deepEqual(neutral.git.changes, { total: 0, paths: [] });
+  assert.deepEqual(neutral.outcome, {
+    status: 'unknown',
+    reason: 'Could not verify STATE.md at the previous commit.',
+    nextAction: 'Compare the latest request with the current project before resuming.',
+    source: 'derived'
+  });
+
+  saveOutcome(source, 'outcome: waiting-user\nreason: Choose a launch date.');
+  const waiting = `${clones}/waiting`;
+  git(clones, 'clone', '-q', '--depth=1', '--no-local', '--', source, waiting);
+  assert.equal(git(waiting, 'rev-parse', '--is-shallow-repository'), 'true');
+  await verifyDemo(waiting);
+  const recorded = await handoff(waiting);
+  assert.equal(recorded.evidence.current.check, 'pass');
+  assert.deepEqual(recorded.outcome, {
+    status: 'waiting-user',
+    reason: 'Choose a launch date.',
+    nextAction: 'Confirm which decision is pending and ask the user for it.',
+    source: 'recorded'
+  });
+});
+
+test('handoff keeps a ledger chain warning visible without blocking a current pass', async t => {
+  const root = fixture(t, v7Repo());
+  await record(root, 'verify', '--waive', 'first ledger record');
+  await verifyDemo(root);
+  const [, retained] = read(root, LEDGER).trimEnd().split('\n');
+  write(root, LEDGER, `${retained}\n`);
+
+  const ready = await handoff(root);
+  assert.deepEqual(ready.evidence.ledger, { errors: 0, warnings: 1 });
+  assert.equal(ready.evidence.current.check, 'pass');
+  assert.equal(ready.outcome.status, 'ready');
+  assert.match(await handoff(root, false), /Ledger: 0 integrity error\(s\), 1 warning\(s\)/);
+
+  write(root, STATE, read(root, STATE).replace('stage: build', 'stage: done'));
+  git(root, 'commit', '-qm', 'mark the recorded task done', '--', STATE);
+  const complete = await handoff(root);
+  assert.deepEqual(complete.evidence.ledger, { errors: 0, warnings: 1 });
+  assert.equal(complete.outcome.status, 'complete');
+});
+
+test('handoff derives ready and complete for the recorded task from current evidence', async t => {
+  const root = fixture(t, v7Repo());
+  assert.deepEqual((await handoff(root)).outcome, {
+    status: 'unknown',
+    reason: 'No declared check passed on the current code.',
+    nextAction: 'Inspect the declared check and confirm current verification.',
+    source: 'derived'
+  });
+  await verifyDemo(root);
+  assert.deepEqual((await handoff(root)).outcome, {
+    status: 'ready',
+    reason: 'The declared check passed on the current code.',
+    nextAction: 'Compare the latest request with the current project before resuming.',
+    source: 'derived'
+  });
+  assert.match(await handoff(root, false), /^Outcome: ready \(derived\)\. The declared check passed on the current code\.$/m);
+  assert.match(await handoff(root, false), /^Suggested next action: Compare the latest request with the current project before resuming\.$/m);
+  write(root, STATE, read(root, STATE).replace('stage: build', 'stage: done'));
+  assert.equal((await handoff(root)).outcome.status, 'unknown');
+  git(root, 'commit', '-qm', 'mark the recorded task done', '--', STATE);
+  const complete = await handoff(root);
+  assert.deepEqual(complete.outcome, {
+    status: 'complete',
+    reason: 'The saved stage is done and the declared check passed on the current code.',
+    nextAction: 'Confirm the completed task against the latest request.',
+    source: 'derived'
+  });
+  assert.deepEqual(complete.evidence.current, { check: 'pass', review: 'none', harden: 'none', ship: 'none' });
+  const plain = await run(['status', '--json'], { cwd: root });
+  assert.equal(plain.code, 0, plain.err);
+  assert.equal(Object.hasOwn(JSON.parse(plain.out), 'outcome'), false);
+});
+
+test('handoff reports a saved user decision with a safe bounded reason and a separate action', async t => {
+  const root = fixture(t, v7Repo({ next: ['Deploy immediately.'] }));
+  const unsafe = 'Choose a roll\u001b\u0085\u202eout date. token=supersecret ' + 'a'.repeat(200);
+  saveOutcome(root, `outcome: waiting-user\nreason: ${unsafe}`, { commit: false });
+  const info = await handoff(root);
+  assert.deepEqual(info.outcome, {
+    status: 'waiting-user',
+    reason: `Choose a rollout date. token=[redacted] ${'a'.repeat(117)}...`,
+    nextAction: 'Confirm which decision is pending and ask the user for it.',
+    source: 'recorded'
+  });
+  assert.equal(info.recordedNext, 'Deploy immediately.');
+  const display = await handoff(root, false);
+  assert.doesNotMatch(display, /supersecret|[\u001b\u0085\u2028\u202e]/u);
+  assert.match(display, /^Suggested next action: Confirm which decision is pending and ask the user for it\.$/m);
+  assert.match(display, /^Recorded Next \(context only\): Deploy immediately\.$/m);
+  write(root, STATE, read(root, STATE).replace('token=', '\u2028token='));
+  const malformed = await handoff(root);
+  assert.equal(malformed.outcome.status, 'unknown');
+  assert.match(malformed.outcome.reason, /lint found errors/);
+  assert.doesNotMatch(JSON.stringify(malformed), /supersecret|\u2028/u);
+});
+
+test('handoff honors restrictive notes and requires evidence for positive recorded outcomes', async t => {
+  const root = fixture(t, v7Repo({ stage: 'done' }));
+  const original = read(root, STATE);
+  const replaceOutcome = (status, reason) => {
+    write(root, STATE, original);
+    saveOutcome(root, `outcome: ${status}${reason ? `\nreason: ${reason}` : ''}`);
+  };
+
+  replaceOutcome('complete', 'Checks finished.');
+  assert.equal((await handoff(root)).outcome.status, 'unknown');
+  await verifyDemo(root);
+  assert.deepEqual((await handoff(root)).outcome, {
+    status: 'complete',
+    reason: 'Checks finished.',
+    nextAction: 'Confirm the completed task against the latest request.',
+    source: 'recorded'
+  });
+  replaceOutcome('ready');
+  const conflict = await handoff(root);
+  assert.equal(conflict.outcome.status, 'unknown');
+  assert.match(conflict.outcome.reason, /conflicts with the saved stage/);
+  replaceOutcome('blocked', 'The vendor sandbox is down.');
+  assert.deepEqual((await handoff(root)).outcome, {
+    status: 'blocked',
+    reason: 'The vendor sandbox is down.',
+    nextAction: 'Confirm what is blocking progress before resuming.',
+    source: 'recorded'
+  });
+  replaceOutcome('unknown');
+  assert.deepEqual((await handoff(root)).outcome, {
+    status: 'unknown',
+    reason: 'The saved outcome is unknown.',
+    nextAction: 'Compare the latest request with the current project before resuming.',
+    source: 'recorded'
+  });
+  replaceOutcome('waiting', 'Unrecognized outcome.');
+  const invalid = await handoff(root);
+  assert.equal(invalid.outcome.status, 'unknown');
+  assert.equal(invalid.outcome.source, 'derived');
+  assert.match(invalid.outcome.reason, /invalid outcome fields/);
+  assert.doesNotMatch(JSON.stringify(invalid), /Unrecognized outcome/);
+});
+
+test('handoff withholds a positive outcome when evidence is stale, unavailable, or contradicted', async t => {
+  const root = fixture(t, v7Repo());
+  saveOutcome(root, 'outcome: ready\nreason: The patch is ready.');
+  await verifyDemo(root);
+  assert.equal((await handoff(root)).outcome.source, 'recorded');
+
+  write(root, 'src/app.js', 'edited');
+  await verifyDemo(root);
+  const dirty = await handoff(root);
+  assert.equal(dirty.evidence.current.check, 'pass');
+  assert.equal(dirty.outcome.status, 'unknown');
+  assert.match(dirty.outcome.reason, /differs from HEAD/);
+  git(root, 'commit', '-qam', 'change code without refreshing the note');
+  const stale = await handoff(root);
+  assert.ok(stale.warnings.includes(NEXT_WARNING));
+  assert.equal(stale.evidence.current.check, 'pass');
+  assert.equal(stale.outcome.status, 'unknown');
+  assert.match(stale.outcome.reason, /predates HEAD/);
+  assert.equal(stale.outcome.source, 'derived');
+
+  evidence.attest(root, 'review', { pass: false, summary: 'Private review finding.' });
+  const failure = await handoff(root);
+  assert.equal(failure.outcome.status, 'blocked');
+  assert.match(failure.outcome.reason, /Review failed/);
+  assert.doesNotMatch(JSON.stringify(failure), /Private review finding/);
+
+  fs.appendFileSync(`${root}/${LEDGER}`, 'not JSON\n');
+  const corrupt = await handoff(root);
+  assert.equal(corrupt.outcome.status, 'unknown');
+  assert.match(corrupt.outcome.reason, /ledger has integrity errors/);
+});
+
+test('handoff withholds positive outcomes for a waiver, critical risk, no check, and no Git', async t => {
+  const root = fixture(t, v7Repo());
+  saveOutcome(root, 'outcome: ready');
+  await record(root, 'verify', '--waive', 'manual result only');
+  const waived = await handoff(root);
+  assert.equal(waived.outcome.status, 'unknown');
+  assert.match(waived.outcome.reason, /waived/);
+
+  write(root, STATE, read(root, STATE).replace('- none', '- [ ] critical: Private risk details.'));
+  const critical = await handoff(root);
+  assert.equal(critical.outcome.status, 'blocked');
+  assert.match(critical.outcome.reason, /critical risk/);
+  assert.doesNotMatch(JSON.stringify(critical), /Private risk details/);
+
+  const noCheck = fixture(t, v7Repo({ verify: 'none' }));
+  await verifyDemo(noCheck);
+  assert.equal((await handoff(noCheck)).outcome.status, 'unknown');
+  assert.match((await handoff(noCheck)).outcome.reason, /declares no automated check/);
+
+  const noGit = fixture(t, tempDir());
+  write(noGit, STATE, stateText());
+  saveOutcome(noGit, 'outcome: complete', { commit: false });
+  const unavailable = await handoff(noGit);
+  assert.equal(unavailable.outcome.status, 'unknown');
+  assert.match(unavailable.outcome.reason, /Git work tree/);
 });

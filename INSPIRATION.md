@@ -25,6 +25,13 @@ dependency.
   `agents/openai.yaml`, which installs next to each skill. Godpowers did not
   adopt council (three reviewers per round), the pr-wait watcher (hosts watch
   PRs), unattended merging, or the PR-comment and PR-filing skills.
+- **[tstack catch-up](https://github.com/t3dotgg/tstack/tree/main/skills/catch-up)**
+  inspired the read-only check in `/god-status` for work that landed
+  elsewhere or changed while the thread was idle.
+- **[Cloudroom Director](https://github.com/davidondrej/cloudroom/tree/1e88bd85682e96079c5befe6a5dbc842b33b4e51/gui/plugins/director)**:
+  rechecking a decision before acting, explaining why work stopped,
+  reporting only relevant changes and learning from scoped corrections.
+  Godpowers applies those ideas to local checks and project notes.
 - **arc-ready**: artifact discipline, which shaped the 6.x standards. Godpowers
   7 no longer enforces those as gates.
 

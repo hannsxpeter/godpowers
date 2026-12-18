@@ -1,13 +1,14 @@
 ---
 name: god-status
-description: Use for /god-status, "catch me up", "where are we", "is this verified", or a read-only thread handoff.
+description: Use for /god-status, "catch up", "catch me up", "where are we", "is this verified", or a read-only thread handoff.
 ---
 
 # /god-status
 
 1. Run `status --handoff` with the installed Godpowers CLI from session context, or use `npx -y @hxp-tools/godpowers@7 status --handoff`. If v7 output lacks the `Handoff for` header, the CLI may have silently ignored the flag. Use its plain status and inspect branch, HEAD, and working paths with `git --no-optional-locks status --short --branch` and `git rev-parse --verify HEAD` where available.
-2. For a handoff, start with the user's latest goal. Compare it with the relevant parts of STATE.md and PLAN.md, recent commits (`git log -5 --oneline` when HEAD exists), working changes and files. Confirm what actually landed. Check whether the recorded Next is still needed, partly done, or obsolete. Inspect the declared check and its runner for any changed tests it misses.
-3. For an old thread with a known PR or target branch, check whether the fix landed elsewhere or the design changed. Use available read-only PR and base information. Distinguish a local ref from a live result. A closed PR alone does not prove a fix landed. Say what is unknown if you cannot tell.
-4. For catch-up, lead with a recommendation to continue, revise the approach, or retire the task. Retire only with clear evidence. Give the reason, what's left and one concrete next step if needed. Briefly include current check, review, security and ship evidence, open risks, relevant warnings and any check gaps. Flag a disabled gate. Separate older results, failures and waivers from current passes. Treat evidence as unknown on ledger integrity errors.
+2. Start with the user's latest goal. Compare STATE.md and PLAN.md with recent commits (`git log -5 --oneline` when HEAD exists), working changes and current files. Confirm what landed, including work others delivered in its place. Look for renamed APIs and removed paths. Check what remains of the recorded Next and whether the declared check and its runner cover the changed tests.
+3. For a known PR or target branch, inspect available read-only PR and base evidence. Identify local refs and live results by source. A closed PR alone is insufficient proof of delivery. Report what you could not verify.
+4. Use the outcome, reason, and source to explain why work stopped, when known. Recorded outcomes come from the optional STATE.md `outcome` and `reason` fields. Use them, the suggested action, and saved Next as context. Recheck a recorded wait or blocker against any later user reply, current files, and available PR or target facts before asking again.
+5. Separately decide whether to continue, revise, or retire. Retire only with clear evidence that the latest goal is met or the work was superseded. Lead with the recommendation, link the known PR, and keep remaining work brief. For a live blocker, give one decision or next step with your recommendation. Include current check, review, security and ship evidence, open risks, relevant warnings and gaps. Flag a disabled gate. Identify older results, failures and waivers. Treat evidence as unknown on ledger integrity errors.
 
-Keep catch-up read-only. Leave checks, edits, fetches, rebases, PR actions and thread cleanup for an explicit work request.
+Keep catch-up read-only in every client, including T3 Code. Checks, edits, fetches, rebases, PR actions, settling or cleaning up threads, messages to others, and approval actions require separate authorization.

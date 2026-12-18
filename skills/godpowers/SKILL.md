@@ -22,12 +22,12 @@ Godpowers keeps a project's memory on disk and refuses unverified "done". You do
 
 ## Files in `.godpowers/`
 
-- `STATE.md`: the one state file. Frontmatter: `project`, `stage` (plan, build, review, harden, ship, done), `verify` (the project's check command). Optional: `fast` (a file-local check; `{files}`, a word of its own outside quotes, is replaced by the changed files as arguments, not on Windows), `docs` (globs that narrow what counts as documentation, never widen it, or `none`), `risk` (extra globs that make a change high risk). Sections: Goal, Now, Next, Risks.
+- `STATE.md`: the one state file. Frontmatter: `project`, `stage` (plan, build, review, harden, ship, done), `verify` (the project's check command). Optional `outcome` and `reason` explain why work stopped. Other options include `fast` (a file-local check; `{files}`, a word of its own outside quotes, is replaced by the changed files as arguments, not on Windows), `docs` (globs that narrow what counts as documentation, never widen it, or `none`), `risk` (extra globs that make a change high risk). Sections: Goal, Now, Next, Risks.
 - `PLAN.md`: goal, requirements with "Done when" checks, non-goals, design, slices. Skipped when the request already lists its requirements; they go under Goal in STATE.md instead.
 - `DECISIONS.md`: append-only log of lasting decisions, `## YYYY-MM-DD: title`. Supersede, never edit.
 - `evidence.jsonl`: written only by the CLI. Never edit it by hand.
 
-At a milestone (stage change, slice done, new risk), update Now and replace any completed or superseded Next step with the remaining work. Preserve unrelated tasks. Keep handoffs read-only.
+At a milestone (stage change, slice done, new risk), update Now and replace any completed or superseded Next step with the remaining work. Update or clear a saved blocker or pending decision when resolved. Preserve unrelated tasks. Keep handoffs read-only.
 
 Before resuming a thread, check the next action against the user's latest request. If Godpowers flags a change, inspect the affected facts before relying on them. Mention drift only if it changes the recommendation. Use /god-status for a full catch-up.
 
@@ -38,7 +38,7 @@ Before resuming a thread, check the next action against the user's latest reques
 - After reviewing the template and its scripts, use `npx -y @hxp-tools/godpowers@7 fast --expect '<exact template>'`. A mismatch requires a fresh review. Never fill the flag from a file automatically.
 - A passing record goes stale when code changes, so record it after your last change. `verify` reuses a passing record of the same command on unchanged code; `--force` runs it again.
 - If no automated check can cover a change, record why with `npx -y @hxp-tools/godpowers@7 verify --waive "<reason>"` and say the change is unverified. Never waive a failing check.
-- Record reviews with `--reviewer "<model>"` when the reviewer reported its model. `npx -y @hxp-tools/godpowers@7 verdict` prints the ledger summary to paste unedited into a PR or release notes.
+- Before review or audit capture `npx -y @hxp-tools/godpowers@7 fingerprint`. Pass that value to `record review` or `record harden` with `--pass --expect-tree <hash>`. Repeat after edits. Add `--reviewer "<model>"` when known. `npx -y @hxp-tools/godpowers@7 verdict` prints the ledger summary to paste unedited into a PR or release notes.
 - Report failures as failures, with the output.
 
 ## Risks

@@ -27,7 +27,10 @@ const verdict = async (root, extra = []) => {
   assert.equal(result.code, 0, result.err);
   return result.out.trimEnd().split('\n');
 };
-const record = (root, kind, verdictWord, extra = []) => run(['record', kind, `--${verdictWord}`, '--summary', 'x', ...extra], { cwd: root });
+const record = (root, kind, verdictWord, extra = []) => {
+  const binding = verdictWord === 'pass' && kind !== 'ship' ? ['--expect-tree', gitTools.treeFingerprint(root)] : [];
+  return run(['record', kind, `--${verdictWord}`, '--summary', 'x', ...binding, ...extra], { cwd: root });
+};
 const short = root => git(root, 'rev-parse', 'HEAD').slice(0, 7);
 
 test('a low-risk change with nothing recorded', async () => {

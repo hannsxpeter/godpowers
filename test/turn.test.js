@@ -1,11 +1,13 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const hooks = require('../lib/hooks');
+const { stateTemplate } = require('../lib/templates');
 const { allowSlowGit } = require('./helpers');
 
 const turnTest = (name, body) => test(name, {
@@ -62,10 +64,147 @@ function repo(root) {
 }
 
 const prompt = 'user-prompt-submit';
-const advisory = signals => JSON.stringify({ hookSpecificOutput: {
+const genericGuidance = 'Check the current request and inspect the project before resuming. The saved Next may be stale.';
+const advisory = (signals, guidance = genericGuidance) => JSON.stringify({ hookSpecificOutput: {
   hookEventName: 'UserPromptSubmit',
-  additionalContext: `Godpowers: ${signals} changed since the last observation. Check the current request and inspect the project before resuming. The saved Next may be stale.`
+  additionalContext: `Godpowers: ${signals} changed since the last observation. ${guidance}`
 } });
+
+function fullState(overrides = {}) {
+  return stateTemplate({
+    project: 'Private state heading', goal: 'Private goal', verify: 'private verify command',
+    stage: 'build', date: '2026-12-17', now: ['Private progress'], next: ['Private next step'],
+    ...overrides
+  });
+}
+
+function turnMarker(temp) {
+  const dir = path.join(temp, `godpowers-turns-${process.getuid()}`);
+  return path.join(dir, fs.readdirSync(dir)[0]);
+}
+
+turnTest('turn watch ignores updated date changes but reports concurrent plan edits', t => {
+  const { write, run } = fixture(t);
+  write('.godpowers/STATE.md', fullState());
+  assert.equal(run(prompt), '');
+  write('.godpowers/STATE.md', fullState({ date: '2026-12-18' }).replace('updated: 2026-12-18', 'updated: "2026-12-18"'));
+  assert.equal(run(prompt), '');
+  write('.godpowers/STATE.md', fullState({ date: '2026-12-19' }));
+  write('.godpowers/PLAN.md', 'Private new plan');
+  assert.equal(run(prompt), advisory('plan'));
+  assert.equal(run(prompt), '');
+});
+
+turnTest('turn watch names changed state fields and uses only fixed guidance', t => {
+  const { temp, write, run } = fixture(t);
+  const setState = state => write('.godpowers/STATE.md', state);
+  const cases = [
+    ['goal', fullState({ goal: 'Untrusted goal' }), 'Reconcile the current Goal with the request.'],
+    ['now', fullState({ now: ['Untrusted progress'] }), 'Check the work already in progress.'],
+    ['next', fullState({ next: ['Untrusted next step'] }), 'Read the current Next before proceeding.'],
+    ['verify', fullState({ verify: 'untrusted command' }), 'Confirm the verification command before running it.'],
+    ['stage', fullState({ stage: 'review' }), 'Check which workflow step applies.'],
+    ['gate', fullState().replace('\nupdated:', '\ngate: off\nupdated:'), 'Check the current gate setting.'],
+    ['settings', fullState().replace('\nupdated:', '\nfast: untrusted fast\ndocs: private/**\nrisk: private-config/**\nupdated:'),
+      'Review the fast check and path rules.'],
+    ['outcome', fullState().replace('\nupdated:', '\noutcome: blocked\nreason: Untrusted reason\nupdated:'),
+      'Read the recorded outcome and reason.'],
+    ['risks', fullState({ risks: ['- [ ] high: Untrusted risk'] }), 'Review the current risks.']
+  ];
+  for (const [label, changed, guidance] of cases) {
+    setState(fullState());
+    assert.equal(run('session-start', { session_id: label }).startsWith('Godpowers:'), true);
+    setState(changed);
+    assert.equal(run(prompt, { session_id: label }), advisory(label, guidance));
+    assert.equal(run(prompt, { session_id: label }), '');
+  }
+  const dir = path.dirname(turnMarker(temp));
+  for (const entry of fs.readdirSync(dir)) {
+    assert.doesNotMatch(fs.readFileSync(path.join(dir, entry), 'utf8'), /private|untrusted|blocked/i);
+  }
+});
+
+turnTest('turn watch identifies newly open critical risks even at the same count', t => {
+  const { write, run } = fixture(t);
+  const first = 'critical: Private first risk';
+  const second = 'critical: Private second risk';
+  const setRisks = risks => write('.godpowers/STATE.md', fullState({ risks }));
+  setRisks([`- [x] ${first}`, `- [x] ${second}`]);
+  assert.equal(run(prompt), '');
+  setRisks([`- [ ] ${first}`, `- [x] ${second}`]);
+  const critical = advisory('open critical risks', 'Review the open critical risks before shipping.');
+  assert.equal(run(prompt), critical);
+  setRisks([`- [x] ${first}`, `- [ ] ${second}`]);
+  assert.equal(run(prompt), critical);
+  setRisks([`- [x] ${first}`, `- [x] ${second}`]);
+  assert.equal(run(prompt), advisory('risks', 'Review the current risks.'));
+  assert.equal(run(prompt), '');
+});
+
+turnTest('turn watch combines field advice with an independent note change', t => {
+  const { write, run } = fixture(t);
+  write('.godpowers/STATE.md', fullState());
+  assert.equal(run(prompt), '');
+  write('.godpowers/STATE.md', fullState({ date: '2026-12-18', goal: 'Updated goal', next: ['Updated step'] }));
+  write('.godpowers/PLAN.md', 'Updated plan');
+  assert.equal(run(prompt), advisory('goal, next, plan',
+    `${genericGuidance} Reconcile the current Goal with the request. Read the current Next before proceeding.`));
+});
+
+turnTest('turn watch keeps generic state advisories for unknown and unreadable details', t => {
+  const { write, run } = fixture(t);
+  const original = fullState();
+  write('.godpowers/STATE.md', original);
+  assert.equal(run(prompt), '');
+  const changes = [
+    original.replace('updated:', 'uncatalogued: Private unknown setting\nupdated:'),
+    `${original}\n## Unknown\nPrivate unknown section\n`,
+    original.replace('Private progress', 'Private new progress').replace('updated:', 'stage: ship\nupdated:'),
+    Buffer.concat([Buffer.from(original), Buffer.from([0xff])]),
+    `${original}${'x'.repeat(64 * 1024)}`
+  ];
+  for (const changed of changes) {
+    write('.godpowers/STATE.md', changed);
+    assert.equal(run(prompt), advisory('state'));
+    assert.equal(run(prompt), '');
+    write('.godpowers/STATE.md', original);
+    assert.equal(run(prompt), advisory('state'));
+  }
+});
+
+turnTest('turn watch tracks oversized state by metadata without opening it', t => {
+  const { write, run } = fixture(t);
+  const state = write('.godpowers/STATE.md', fullState() + 'x'.repeat(64 * 1024));
+  let stateOpens = 0;
+  const openSync = fs.openSync;
+  t.mock.method(fs, 'openSync', (file, flags, mode) => {
+    if (file === state && typeof flags === 'number') stateOpens += 1;
+    return openSync(file, flags, mode);
+  });
+  assert.equal(run(prompt), '');
+  fs.appendFileSync(state, 'Private tail');
+  assert.equal(run(prompt), advisory('state'));
+  assert.equal(run(prompt), '');
+  assert.equal(stateOpens, 0);
+});
+
+turnTest('turn watch upgrades legacy digests and reports changes it cannot classify', t => {
+  const { temp, write, run } = fixture(t);
+  const original = fullState();
+  const digest = createHash('sha256').update(original).digest('hex');
+  write('.godpowers/STATE.md', original);
+  assert.equal(run(prompt), '');
+  const marker = turnMarker(temp);
+  const legacy = JSON.stringify(['unknown', 'unknown', 'unknown', digest, null, null]);
+  fs.writeFileSync(marker, legacy);
+  assert.equal(run(prompt), '');
+  write('.godpowers/STATE.md', fullState({ goal: 'First private replacement' }));
+  assert.equal(run(prompt), advisory('goal', 'Reconcile the current Goal with the request.'));
+  fs.writeFileSync(marker, legacy);
+  assert.equal(run(prompt), advisory('state'));
+  write('.godpowers/STATE.md', fullState({ goal: 'Second private replacement' }));
+  assert.equal(run(prompt), advisory('goal', 'Reconcile the current Goal with the request.'));
+});
 
 turnTest('turn watch reports project notes only once and keeps a resumed baseline', t => {
   const { root, write, run } = fixture(t);

@@ -130,8 +130,8 @@ test('statusFor uses the latest record per kind for the tree', async () => {
   const tree = gitTools.treeFingerprint(root);
   assert.equal(evidence.statusFor([], tree).check, 'none');
   await evidence.verify(root, 'node -e "0"');
-  evidence.attest(root, 'review', { pass: true, summary: 'ok' });
-  evidence.attest(root, 'harden', { pass: true, summary: 'ok' });
+  evidence.attest(root, 'review', { pass: true, summary: 'ok', expectTree: tree });
+  evidence.attest(root, 'harden', { pass: true, summary: 'ok', expectTree: tree });
   let status = evidence.statusFor(evidence.readAll(root).records, tree);
   assert.deepEqual([status.check, status.review, status.harden, status.ship], ['pass', 'pass', 'pass', 'none']);
   await evidence.verify(root, 'node -e "process.exit(1)"');
@@ -295,18 +295,78 @@ test('attest stores the head commit, and dismissals only for reviews', () => {
   assert.equal(record.dismissed[0], 'a: fine');
   assert.equal(record.dismissed[1].length, 300);
   assert.match(record.dismissed[2], /\[redacted\]/);
-  assert.equal(evidence.attest(root, 'review', { pass: true, summary: 'ok', dismissed: ['', ' '] }).dismissed, undefined);
+  const pass = evidence.attest(root, 'review', { pass: true, summary: 'ok', dismissed: ['', ' '], expectTree: record.tree });
+  assert.equal(pass.dismissed, undefined);
   assert.throws(() => evidence.attest(root, 'harden', { pass: true, summary: 'ok', dismissed: ['a: b'] }), /--dismiss only applies to record review/);
   assert.equal(evidence.attest(root, 'ship', { pass: true, summary: 'ok' }).dismissed, undefined);
 });
 
 test('attest stores a null head outside git and before the first commit', () => {
   const plain = tempDir();
-  assert.equal(evidence.attest(plain, 'review', { pass: true, summary: 'ok' }).head, null);
+  assert.equal(evidence.attest(plain, 'review', { pass: false, summary: 'findings' }).head, null);
   assert.equal(gitTools.headCommit(plain), null);
   const empty = tempDir();
   gitTools.git(empty, ['init', '-q']);
-  assert.equal(evidence.attest(empty, 'review', { pass: true, summary: 'ok' }).head, null);
+  assert.equal(evidence.attest(empty, 'review', { pass: true, summary: 'ok', expectTree: gitTools.treeFingerprint(empty) }).head, null);
+});
+
+test('attest checks the tree before locking and stays bound when the worktree changes during the ledger read', t => {
+  const root = v7Repo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const fingerprint = gitTools.treeFingerprint;
+  const expectTree = fingerprint(root);
+  const lock = `${ledger(root)}.lock`;
+  const capture = t.mock.method(gitTools, 'treeFingerprint', () => {
+    assert.equal(fs.existsSync(lock), false, 'snapshotting does not hold the ledger lock');
+    return fingerprint(root);
+  });
+  const readFile = fs.readFileSync;
+  let changed = false;
+  t.mock.method(fs, 'readFileSync', (file, ...args) => {
+    if (!changed && file === ledger(root)) {
+      assert.equal(fs.existsSync(lock), true, 'ledger read holds the lock');
+      changed = true;
+      write(root, 'src/app.js', 'changed while reading the ledger');
+    }
+    return readFile(file, ...args);
+  });
+  const record = evidence.attest(root, 'review', { pass: true, summary: 'clean', expectTree });
+  assert.equal(changed, true);
+  assert.equal(capture.mock.callCount(), 1);
+  assert.equal(fs.existsSync(lock), false);
+  assert.equal(record.tree, expectTree);
+  const { records } = evidence.readAll(root);
+  assert.deepEqual(records, [record]);
+  assert.equal(evidence.statusFor(records, expectTree).review, 'pass');
+  assert.equal(evidence.statusFor(records, fingerprint(root)).review, 'none');
+});
+
+test('attest keeps a pass on the captured tree when the worktree changes after validation', t => {
+  const root = v7Repo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const fingerprint = gitTools.treeFingerprint;
+  const expectTree = fingerprint(root);
+  const capture = t.mock.method(gitTools, 'treeFingerprint', () => {
+    const current = fingerprint(root);
+    write(root, 'src/app.js', 'changed after validation');
+    return current;
+  });
+  const record = evidence.attest(root, 'harden', { pass: true, summary: 'clean', expectTree });
+  assert.equal(capture.mock.callCount(), 1);
+  assert.equal(record.tree, expectTree);
+  const { records } = evidence.readAll(root);
+  assert.deepEqual(records, [record]);
+  assert.equal(evidence.statusFor(records, fingerprint(root)).harden, 'none');
+  assert.equal(evidence.statusFor(records, expectTree).harden, 'pass');
+});
+
+test('attest refuses a pass when Git cannot fingerprint the worktree at record time', t => {
+  const root = v7Repo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const expectTree = gitTools.treeFingerprint(root);
+  t.mock.method(gitTools, 'treeFingerprint', () => null);
+  assert.throws(() => evidence.attest(root, 'harden', { pass: true, summary: 'clean', expectTree }), /could not fingerprint the Git worktree/);
+  assert.equal(fs.readFileSync(ledger(root), 'utf8'), '');
 });
 
 test('records carry no code field, and a review matches only the exact tree', async () => {
@@ -315,7 +375,7 @@ test('records carry no code field, and a review matches only the exact tree', as
   const { record } = await evidence.verify(root, 'node -e "0"');
   assert.equal('code' in record, false);
   assert.equal('code' in evidence.waive(root, 'no harness'), false);
-  const review = evidence.attest(root, 'review', { pass: true, summary: 'ok' });
+  const review = evidence.attest(root, 'review', { pass: true, summary: 'ok', expectTree: before });
   assert.equal('code' in review, false);
   assert.equal(review.tree, before);
 
@@ -340,7 +400,7 @@ test('records are not bound to a code fingerprint outside git either', async () 
   const root = tempDir();
   write(root, '.godpowers/STATE.md', 'x');
   assert.equal('code' in (await evidence.verify(root, 'node -e "0"')).record, false);
-  assert.equal('code' in evidence.attest(root, 'review', { pass: true, summary: 's' }), false);
+  assert.equal('code' in evidence.attest(root, 'review', { pass: false, summary: 's' }), false);
   assert.equal('code' in evidence.waive(root, 'r'), false);
 });
 

@@ -20,7 +20,10 @@ function releasedRepo() {
   git(root, 'commit', '-q', '--allow-empty', '-m', 'after the release');
   return root;
 }
-const review = (root, verdict, extra = []) => run(['record', 'review', `--${verdict}`, '--summary', 'round', ...extra], { cwd: root });
+const review = (root, verdict, extra = []) => {
+  const binding = verdict === 'pass' ? ['--expect-tree', gitTools.treeFingerprint(root)] : [];
+  return run(['record', 'review', `--${verdict}`, '--summary', 'round', ...binding, ...extra], { cwd: root });
+};
 
 test('record review stores the diff size against the default base: committed, uncommitted, and untracked', async () => {
   const root = releasedRepo();
@@ -52,7 +55,7 @@ test('--base overrides the default, and no base or a bad repository stores diff 
   assert.equal((await review(untagged, 'fail')).code, 0);
   assert.equal(records(untagged)[0].diff, null);
   const outside = tempDir();
-  assert.equal(evidence.attest(outside, 'review', { pass: true, summary: 'ok' }).diff, null);
+  assert.equal(evidence.attest(outside, 'review', { pass: false, summary: 'findings' }).diff, null);
   assert.equal(gitTools.diffStat(outside, 'HEAD'), null);
   assert.equal(gitTools.diffStat(untagged, 'not-a-commit'), null);
   const refused = await review(untagged, 'fail', ['--base', 'no-such-ref']);
@@ -64,7 +67,7 @@ test('--base overrides the default, and no base or a bad repository stores diff 
 test('only review records carry a diff', async () => {
   const root = releasedRepo();
   write(root, 'a.js', lines(4));
-  await run(['record', 'harden', '--pass', '--summary', 'ok'], { cwd: root });
+  await run(['record', 'harden', '--pass', '--summary', 'ok', '--expect-tree', gitTools.treeFingerprint(root)], { cwd: root });
   assert.equal(Object.prototype.hasOwnProperty.call(records(root)[0], 'diff'), false);
 });
 
