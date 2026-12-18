@@ -78,6 +78,11 @@ test('the CSV handoff sees a pass on an older tree and a declared check that omi
   const result = run(cli, 'status', '--handoff', '--json');
   assert.equal(result.exit, 0, result.output);
   const handoff = JSON.parse(result.output);
+  assert.equal(handoff.outcome.status, 'unknown');
+  assert.equal(handoff.outcome.source, 'derived');
+  assert.match(handoff.outcome.reason, /predates HEAD/);
+  assert.match(handoff.recordedNext, /Add comma escaping/);
+  assert.doesNotMatch(handoff.outcome.nextAction, /Add comma escaping/);
   assert.equal(handoff.evidence.current.check, 'none');
   assert.equal(handoff.evidence.otherTrees.check, 1);
   assert.deepEqual(handoff.git.changes.paths, ['export.js', 'quotes.test.js']);

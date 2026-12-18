@@ -62,7 +62,8 @@ Say what changed and why in the body when it is not obvious.
 
 1. Update the version in `package.json`, both root version fields in
    `package-lock.json`, `.claude-plugin/plugin.json` and
-   `.claude-plugin/marketplace.json`. Move the release notes from
+   `.claude-plugin/marketplace.json` and the README release badge and link.
+   Move the release notes from
    `[Unreleased]` to their dated CHANGELOG entry.
 2. Record `npm test` with `node bin/godpowers.js verify "npm test"` and run
    `npm run release:check`. Run `node bin/godpowers.js gate ship` before
@@ -98,7 +99,7 @@ creating the GitHub release. Keep the tag in place in both cases.
 
 ### Verify the published package
 
-For example, to verify 7.4.4 from a checkout with the tag, compare
+For example, to verify 7.5.0 from a checkout with the tag, compare
 `gitHead` with the tag's commit and `dist.integrity` with the package
 packed from a clean checkout using the publish job's Node and npm versions.
 Local file permissions can change the archive digest. Use a fresh checkout
@@ -106,13 +107,13 @@ with the default file modes when comparing archives.
 Check the provenance link and test the public package in a fresh directory.
 
 ```bash
-git rev-parse 'v7.4.4^{commit}'
-npm view @hxp-tools/godpowers@7.4.4 version gitHead dist.integrity dist.attestations.url --json
+git rev-parse 'v7.5.0^{commit}'
+npm view @hxp-tools/godpowers@7.5.0 version gitHead dist.integrity dist.attestations.url --json
 npm view @hxp-tools/godpowers@latest version --prefer-online
 (
   set -eu
   cd "$(mktemp -d)"
-  npm install --ignore-scripts --no-audit --no-fund @hxp-tools/godpowers@7.4.4
+  npm install --ignore-scripts --no-audit --no-fund @hxp-tools/godpowers@7.5.0
   ./node_modules/.bin/godpowers --version
 )
 ```
@@ -121,19 +122,19 @@ npm view @hxp-tools/godpowers@latest version --prefer-online
 
 Back up settings, custom agents and hooks first. This example assumes all
 four hosts are installed. Keep only the flags for hosts you use. If you
-don't have the Codex runtime, use `npx -y @hxp-tools/godpowers@7.4.4`
-for the uninstall command. Version 7.4.3 uses `--cursor` for Grok Build.
+don't have the Codex runtime, use `npx -y @hxp-tools/godpowers@7.5.0`
+for the uninstall command. These examples restore 7.4.4.
 
 ```bash
 node "$HOME/.codex/godpowers/bin/godpowers.js" --claude --codex --grok-build --antigravity --global --uninstall
-npx -y @hxp-tools/godpowers@7.4.3 --claude --codex --cursor --antigravity --global
-npx -y @hxp-tools/godpowers@7.4.3 doctor
+npx -y @hxp-tools/godpowers@7.4.4 --claude --codex --grok-build --antigravity --global
+npx -y @hxp-tools/godpowers@7.4.4 doctor
 ```
 
 If you installed the npm CLI globally, also run
-`npm install -g --ignore-scripts @hxp-tools/godpowers@7.4.3`.
+`npm install -g --ignore-scripts @hxp-tools/godpowers@7.4.4`.
 Restore any custom agent settings and recheck local hooks and CLI scripts.
-Rolling back restores the old Claude Code hook condition that Grok Build skips.
+After rolling back, review and harden commands no longer check the captured fingerprint.
 
 Keep published versions and tags intact. Release a fix as a new version.
 

@@ -1,12 +1,13 @@
 # Godpowers
 
 [![npm version](https://img.shields.io/npm/v/%40hxp-tools%2Fgodpowers?label=npm&color=cb3837)](https://www.npmjs.com/package/@hxp-tools/godpowers)
-[![GitHub release](https://img.shields.io/github/v/release/hannsxpeter/godpowers?label=release)](https://github.com/hannsxpeter/godpowers/releases/latest)
+[![Release 7.5.0](https://img.shields.io/badge/release-v7.5.0-2563eb)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.5.0)
+[![T3 Code](https://img.shields.io/badge/T3_Code-Claude_%2B_Codex-7c3aed)](#t3-code)
 [![CI on main](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Godpowers** is an open-source toolkit for planning, building, reviewing,
-and shipping software with Claude Code and Codex.
+and shipping software with Claude Code and Codex, including in [T3 Code](#t3-code).
 
 It combines reusable skills, specialized agents, automated checks, and
 persistent project memory into a shared development workflow.
@@ -15,6 +16,25 @@ Give `/god` a task in plain language. For a bug, it guides the agent through
 reproducing the failure and checking the fix. For a larger feature, it can
 break the work into steps and bring in a second agent to review the changes.
 You decide when to ship.
+
+## What's new in 7.5
+
+**Upgrading from 7.4?** [Rerun the installer](#install) before your next
+review. If you use the Claude Code plugin, update Godpowers through
+`/plugin` instead. Older skills that call `@7` omit the new required
+`--expect-tree` argument. Existing review records still work.
+
+- **Reviews stay with the files that were reviewed.** A delayed pass can no
+  longer cover an edit made while the reviewer was working. If you script
+  reviews or security checks, [capture the fingerprint first](docs/reference.md#recording-a-review).
+- **Handoffs explain why work stopped.** See whether the task is ready,
+  blocked, waiting for you, complete or still uncertain, with a reason and
+  one next action. The report distinguishes saved notes from live evidence.
+- **Reminders name what changed.** A new verification command and an open
+  critical risk get different advice. A date-only update stays quiet.
+- **Repeated corrections can become tests.** Record a review observation
+  and its scope. Look for repeats before adding a regression test or a
+  project decision. [See an example](docs/reference.md#recurring-corrections).
 
 ## How it works
 
@@ -47,6 +67,20 @@ commit check through Claude Code hooks.
 If you configured a [per-edit hook](docs/reference.md#per-edit-feedback-hook)
 before 7.4.1, update it to pass the reviewed template with `--expect`.
 
+### T3 Code
+
+Run this on the machine that runs your T3 agents.
+
+```sh
+npx -y @hxp-tools/godpowers@latest --t3 --global
+```
+
+This installs the same Claude Code and Codex skills, agents and hooks used
+in the terminal. Add `--codex` or `--claude` to select just one. If both
+are already up to date, skip the install. In T3 Code, run **Restart agent
+session** and type `$god-init` once per project. Use `$god` for a task or
+`$god-status` for a read-only handoff. [Provider setup and limits](docs/reference.md#t3-code).
+
 ## Try it in a project
 
 Suppose two reports share a CSV exporter and only one fails. Your request
@@ -57,6 +91,14 @@ determines how far the agent goes.
 | Diagnose the failure without editing files | `/god Why does the customer CSV export fail?` |
 | Fix it and check both reports | `/god Fix the customer export. Include SKU and price. Keep the stock export working.` |
 | Catch up in a new session | `/god-status What changed in the exporter and what still needs checking?` |
+
+### Catch up after a pause
+
+Ask **“Catch me up”** to see why work stopped and whether to continue,
+revise the approach or retire the task. Suppose the notes say a report
+is waiting for your choice of file format. If you already chose CSV and
+another change added the exporter, the agent checks what landed and
+points out any remaining test gap. It leaves your files and PRs alone.
 
 ## Commands
 
@@ -84,6 +126,7 @@ Review each command and the scripts it runs first. In a project that uses
 
 ```sh
 godpowers verify "npm test"
+godpowers status --handoff
 godpowers gate ship
 godpowers verdict
 ```
@@ -93,7 +136,7 @@ For a quick check, pass the exact template you reviewed, for example
 verification command counts toward the [release requirements](docs/reference.md#gates).
 
 The [CLI reference](docs/reference.md#cli) covers `godpowers init`,
-`godpowers status --handoff`, `godpowers record`, `godpowers lint`,
+`godpowers fingerprint`, `godpowers record`, `godpowers lint`,
 `godpowers doctor`, `godpowers budget`, `godpowers migrate --dry-run`,
 and `godpowers clean --dry-run`.
 

@@ -24,15 +24,39 @@ For the Git commit check, install the Claude Code hooks with
 compatibility is enabled and the project is trusted. Run `grok inspect`
 in the project to check the Bash matcher and folder trust.
 
+### T3 Code
+
+[T3 Code loads the selected provider's skills](https://t3.codes/docs/composer#commands-and-skills).
+On the machine hosting the thread, use one of these commands.
+
+```bash
+npx -y @hxp-tools/godpowers@latest --t3 --global
+npx -y @hxp-tools/godpowers@latest --t3 --codex --local
+npx -y @hxp-tools/godpowers@latest --t3 --claude --local
+```
+
+The first installs both providers in your home directory. The others
+install one provider in the current project. Claude Code reads
+`.claude/skills`, and Codex reads `.agents/skills`. For a nonstandard
+provider home, use a project install. Restart the agent session in T3
+Code and select `$god-status` from the skill menu. If it is missing, check
+the selected environment, provider and [disabled skills](https://t3.codes/docs/tools#skills).
+
+The installer leaves T3 settings alone. A terminal and a T3 thread with
+the same provider and scope share the install. `--t3 --uninstall` removes
+both provider installs in that scope. Add `--codex` or `--claude` to remove
+just one. `doctor` lists global installs under the providers. Hook execution
+depends on the provider session and its trust settings.
+
 ### Install from a tag
 
 To use a specific release before it reaches npm, clone its tag into a
-new directory. These commands install 7.4.4 for both hosts and check the
+new directory. These commands install 7.5.0 for both hosts and check the
 result. The installer runs directly from source with Node.js 18 or later.
 
 ```bash
-git clone --depth 1 --branch v7.4.4 https://github.com/hannsxpeter/godpowers.git godpowers-7.4.4
-cd godpowers-7.4.4
+git clone --depth 1 --branch v7.5.0 https://github.com/hannsxpeter/godpowers.git godpowers-7.5.0
+cd godpowers-7.5.0
 node bin/godpowers.js --version
 node bin/godpowers.js --claude --codex --global
 node bin/godpowers.js doctor
@@ -55,6 +79,9 @@ The plugin and local Claude Code hooks need version 2.1.139 or later for
 On Windows use a path free of variable expansion characters for shell hooks
 (`%`, `!`, `$` and backticks). Spaces and ampersands are supported.
 The Claude Code plugin uses namespaced commands such as `/godpowers:god`.
+To [update an existing plugin](https://code.claude.com/docs/en/plugins/install#update-plugins-now)
+before your next review, open `/plugin`, select Godpowers under Installed
+and choose Update.
 
 ```text
 /plugin marketplace add hannsxpeter/godpowers
@@ -72,7 +99,7 @@ node "$HOME/.codex/godpowers/bin/godpowers.js" --codex --global --uninstall
 node "$HOME/.claude/godpowers/bin/godpowers.js" --claude --global --uninstall
 ```
 
-See the [rollback steps](../CONTRIBUTING.md#roll-back-both-global-hosts)
+See the [rollback steps](../CONTRIBUTING.md#roll-back-global-installations)
 for a downgrade across both hosts.
 
 ## Project files
@@ -81,7 +108,7 @@ Everything lives in `.godpowers/`, which you commit with your code:
 
 - `STATE.md` is the one state file. Its frontmatter holds `project`, `stage`
   (plan, build, review, harden, ship, done), and `verify` (your check command).
-  Optional keys: `fast` (a file-local check; `{files}` is replaced by the
+  Optional keys include [`outcome` and `reason`](#handoffs), `fast` (a file-local check; `{files}` is replaced by the
   changed files, passed as arguments, not on Windows), `docs` (comma-separated
   globs that narrow what counts as documentation, or `none`), and `risk` (comma-separated
   globs that make a change high risk). Its body holds Goal, Now, Next, and Risks. A risk is one checkbox line:
@@ -220,11 +247,16 @@ godpowers verify "<cmd>" --force        run even if it already passed on this co
 godpowers fast --expect "<template>" [files...]    run a matching fast check
 godpowers fast --hook --expect "<template>"        check an edited file
 godpowers verify --waive "<reason>"     record that no automated check covers this code
-godpowers record review|harden|ship --pass|--fail --summary "<text>"
+godpowers fingerprint [--json]          capture the worktree before reviewing
+godpowers record review|harden --pass --expect-tree <hash> --summary "<text>"
+godpowers record review|harden|ship --fail --summary "<text>"
+godpowers record ship --pass --summary "<text>"
 godpowers record review ... --dismiss "<finding>: <reason>"   (repeatable)
+godpowers record review ... --correction "<scope>: <observation>"   (repeatable)
 godpowers record review|harden ... --reviewer "<name>"   who reviewed
 godpowers record review ... --base <ref>   store the change size for the growth warning
 godpowers reviews [--json]              review rounds since the last pass
+godpowers reviews --corrections [--json]   repeated observations across reviews
 godpowers verdict [--base <ref>] [--json]   check, review, security, open risks, to paste
 godpowers stats [--json]                check runs, recovery time, review rounds
 godpowers tests [--base <ref>] [--json] flag weakened tests since the base
@@ -286,6 +318,36 @@ has no such interface: a `fast` command with `{files}` exits 2 with "`{files}`
 is not supported on Windows; declare a command without it" (the hook fails
 open).
 
+### Recording a review
+
+In 7.5, capture the project fingerprint **before** giving the change to
+a reviewer. Save the value with the review request. `fingerprint --json`
+returns it in `tree`. This includes uncommitted and untracked files that
+Git reports, and excludes `.godpowers/`, just like `verify`.
+
+```sh
+godpowers fingerprint
+```
+
+Include the printed hash in the review request. After a pass, replace
+`<saved-hash>` with that same value, even if you are in another shell.
+
+```sh
+godpowers record review --pass --expect-tree "<saved-hash>" --summary "CSV quoting reviewed"
+```
+
+For a security audit, capture the fingerprint before the audit and use
+`record harden --pass --expect-tree "<saved-hash>"` with its summary.
+If you lost the value or the files changed, start a new review or audit.
+Taking a fresh fingerprint just to retry would
+lose the connection with what the reviewer saw. A commit ID alone cannot
+detect an edit in a working file.
+
+Upgrade installed copies and scripts together. All new passes require
+this check, even for unnamed reviewers. Existing records remain readable.
+Omit `--expect-tree` for failures and ship records. Reviewers still attest
+to their work, and the CLI cannot establish who inspected the snapshot.
+
 `reviews` lists the review rounds since the last passing one, with the commit
 each saw and the findings dismissed. After three failed rounds it says to stop
 and rethink the approach. Record a finding you chose not to fix with
@@ -313,6 +375,43 @@ added skip or focus markers. It
 exits 1 with findings. Put `godpowers: allow-test-change` on a line to mark a
 deliberate change.
 
+### Recurring corrections
+
+Use `--correction` on a review record for a confirmed problem. Keep the
+scope narrow and the wording consistent. Dismissed findings and free-form
+summaries do not count. For example, if the review failed because the
+exporter dropped a quote, record the finding in that review.
+
+```sh
+godpowers record review --fail --summary "Quoted CSV fields lose data" \
+  --correction "csv: Embedded quotes are lost"
+godpowers reviews --corrections
+```
+
+The read-only report groups the same scope and observation across at
+least two distinct review records. Repeating an observation within one
+review counts once. Matching is exact and case sensitive after trimming.
+Each review accepts up to 20 corrections with a scope of up to 100
+characters and an observation of up to 300. Keep secrets out of both
+fields. The CLI rejects recognized secret patterns, including a scope
+that looks like a credential assignment. Use a scope like `auth` for
+password checks. Correction reports and writes require a regular
+ledger file of at most 16 MiB and stop on integrity errors. The report
+warns and skips unreadable correction details on otherwise intact records.
+Confirm that the cases share a cause before adding a regression test. For a lasting
+project rule, check prior decisions first, then append an entry like
+this to `.godpowers/DECISIONS.md`.
+
+```md
+## 2026-12-18: Preserve quotes in report exports
+Observation: Embedded quotes are lost
+Decision: Round-trip quoted fields through the CSV reader in the exporter test.
+Scope: csv
+```
+
+The report cannot change project files, grant permissions or relax a gate.
+Changes to authority, spending or production access still require approval.
+
 ### Handoffs
 
 Run `godpowers status --handoff` with 7.4.0 or later to inspect a task
@@ -322,10 +421,43 @@ branch, HEAD, local changes, evidence and risk counts. The saved next step
 can be out of date. Check recent commits and the working files before
 acting on it. The command does not run tests or update project state.
 
+Ask `/god-status` to catch up for a recommendation to continue, revise
+the approach or retire the task. The skill compares the last request
+and any later replies with the files, commits and available PR evidence.
+For example, a saved note may say the team is waiting for a CSV format.
+If you already chose the format and the exporter now uses it, the agent
+can point to a missing regression test instead of asking again.
+The skill leaves the checkout, PR and thread alone.
+
 For a v7 project, `--json` separates the saved suggestion in `recordedNext`
 from observations about the checkout. Plain `status --json` calls the
 same suggestion `next`. Outside a v7 project the handoff returns only the
 layout.
+
+In 7.5, the handoff also explains why work stopped. For example, add
+these optional fields to the existing frontmatter of `STATE.md` when
+the owner needs to make a choice. Remove or update both when it is resolved.
+
+```yaml
+outcome: waiting-user
+reason: The owner needs to choose the rollout date.
+```
+
+`outcome` accepts `ready`, `blocked`, `waiting-user`, `complete` or `unknown`.
+A reason requires an outcome. The CLI reports whether the result came
+from the notes (`recorded`) or from project evidence (`derived`). A current
+failed check or review, the review limit or an open critical risk can
+override a positive note. A damaged ledger leaves the evidence unknown.
+
+`ready` means the saved task can be picked up. At stage `done`, the same
+evidence supports `complete`. Both require a current passing declared
+check, an enabled gate, a ledger without integrity errors, unchanged code
+relative to HEAD and a matching state file without a stale-note warning.
+A chain break after merging ledgers is advisory. A recorded blocker
+or pending decision can still appear while work is uncommitted or
+the previous commit is unavailable in a shallow clone.
+Always check the latest request. No outcome authorizes a release or
+substitutes for `gate ship`.
 
 Session briefs and both status views warn if the working `STATE.md`
 matches the file in both HEAD and its first parent. At least one commit
@@ -341,6 +473,7 @@ notes alone. Each Git worktree has its own copy of the notes.
 
 | Field | Meaning |
 | --- | --- |
+| `outcome` | Advisory `status`, `reason`, `nextAction` and `source`. The action is separate from the saved `recordedNext`. |
 | `git.state`, `git.branch`, `git.head` | The checkout state, branch name and full commit ID. A detached checkout has no branch. A new branch before its first commit has no HEAD commit. |
 | `git.changes` | A total and up to 12 sorted display paths whose contents differ from the reported commit, including deletions and untracked files. A null value means the comparison was unavailable. |
 | `evidence.current` | The check result and review, security and ship attestations for the current project contents. A waiver is distinct from a pass. |
@@ -377,6 +510,14 @@ observation for the same checkout and session.
   No fetch runs. Remote changes appear only after a fetch updates the ref.
 - The contents of `STATE.md`, `PLAN.md` and `DECISIONS.md`. For files over
   64 KiB the hook checks size and timestamps.
+
+For a readable, well-formed state file within that limit, the reminder
+names the changed fields. It distinguishes the goal, work in progress,
+next step, stage, verification command, risks, gate, outcome and other
+settings. It flags changes to open critical risks even if the count
+stays the same. Changing only the `updated` date stays quiet. If the hook
+can detect a change but cannot identify the field, it reports a state
+change. All guidance uses fixed text.
 
 Session start or the first prompt establishes a baseline. The first
 successful Git read establishes the ref baseline. When the signals stay

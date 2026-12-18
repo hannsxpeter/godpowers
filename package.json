@@ -1,7 +1,7 @@
 {
   "name": "@hxp-tools/godpowers",
-  "version": "7.4.4",
-  "description": "Godpowers is an open-source toolkit for planning, building, reviewing, and shipping software with Claude Code and Codex.",
+  "version": "7.5.0",
+  "description": "Plan, build, review, and ship software with Claude Code and Codex, including in T3 Code.",
   "bin": {
     "godpowers": "./bin/godpowers.js"
   },
@@ -29,6 +29,7 @@
     "ai-agents",
     "claude-code",
     "codex",
+    "t3-code",
     "agent-skills",
     "hooks",
     "verification",

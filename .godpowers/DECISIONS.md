@@ -91,3 +91,18 @@ Why: This keeps every original digest and local signature intact. To reconstruct
 Context: The requested patch release is 7.4.4. Grok Build imports the existing Claude Code hook and uses the same rules and agents as Cursor.
 Decision: Ship the hook fix and the two spelling aliases in 7.4.4. Keep the cursor runtime key, --cursor flag and .cursor paths.
 Why: Both new names select an existing installer. Users can upgrade in place without moving files or registering a second host.
+
+## 2026-12-18: Check the fingerprint captured before a review
+Observation: A delayed review of one version could pass the ship gate for a later edit at the same HEAD.
+Decision: Require a fingerprint captured before work starts for every new passing review or security record, including unnamed reviewers. Keep existing ledger records readable.
+Scope: Godpowers review and security attestations in 7.5 and later.
+
+## 2026-12-18: Use the existing provider installs in T3 Code
+Observation: T3 Code loads skills from the provider chosen for a thread.
+Decision: Let --t3 select the Claude Code and Codex installers. Leave T3 settings and the provider's trust choices alone.
+Scope: Godpowers installation for T3 Code.
+
+## 2026-12-18: Require the new pass argument in 7.5.0
+Observation: Scripts and older skills using the floating @7 CLI omit --expect-tree. Accepting those passes could certify edits made after the review.
+Decision: Make a compatibility exception for the 7.5.0 safety fix. Require a new review if the original fingerprint was lost. Tell users to update their skills and scripts before recording new passes.
+Scope: New passing review and harden records only. Existing evidence remains readable.

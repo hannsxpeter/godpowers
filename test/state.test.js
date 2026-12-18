@@ -86,6 +86,30 @@ test('accepts fast, docs, and risk keys and warns about an empty fast command', 
   assert.match(messages(stateStore.validate(empty)), /warning: frontmatter "fast" is empty/);
 });
 
+test('outcome fields are optional, allowlisted, and advisory in state validation', () => {
+  const withFields = fields => stateStore.parse(stateText().replace('\nupdated:', `\n${fields}\nupdated:`));
+  for (const status of ['ready', 'blocked', 'waiting-user', 'complete', 'unknown']) {
+    const state = withFields(`outcome: ${status}\nreason: Need a decision.`);
+    assert.equal(state.data.outcome, status);
+    assert.equal(state.data.reason, 'Need a decision.');
+    assert.deepEqual(stateStore.validate(state), []);
+  }
+  assert.deepEqual(stateStore.validate(withFields('outcome: waiting-user')), []);
+  for (const [fields, warning] of [
+    ['outcome: waiting', /"outcome" must be one of/],
+    ['outcome: true', /"outcome" must be one of/],
+    ['reason: Missing outcome.', /"reason" requires "outcome"/],
+    ['outcome: blocked\nreason: null', /"reason" must be a nonblank string/],
+    ['outcome: blocked\nreason: "  "', /"reason" must be a nonblank string/],
+    ['outcome: blocked\nreason: 123', /"reason" must be a nonblank string/]
+  ]) {
+    const diagnostics = stateStore.validate(withFields(fields));
+    assert.equal(diagnostics.length, 1, fields);
+    assert.equal(diagnostics[0].severity, 'warning', fields);
+    assert.match(diagnostics[0].message, warning, fields);
+  }
+});
+
 test('docs and risk globs that would match nearly every path are errors', () => {
   for (const glob of ['*', '**', '**/*', '*.*', '*/', './**', '?', '**/**']) {
     for (const key of ['docs', 'risk']) {

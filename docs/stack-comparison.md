@@ -25,6 +25,25 @@ evidence for a particular bug. The article discusses the pstack workflow
 above and links through its [source list](https://github.com/manjunani/mstack/blob/main/docs/comparison-2026-11.md)
 to [Michael Denyer's port](https://github.com/michael-denyer/pstack-claude).
 
+## How 7.5 combines an outcome with catch-up
+
+[Cloudroom Director](https://github.com/davidondrej/cloudroom/tree/1e88bd85682e96079c5befe6a5dbc842b33b4e51/gui/plugins/director)
+distinguishes a stop that needs attention from finished work. The
+[catch-up workflow in tstack](https://github.com/t3dotgg/tstack/blob/main/skills/catch-up/SKILL.md)
+checks whether the original job still makes sense. Godpowers uses both
+questions in one read-only handoff.
+
+| Why work stopped | What changed since | Recommendation |
+| --- | --- | --- |
+| Waiting for a format choice | The user chose CSV | Continue from the first unfinished CSV step. |
+| Verification failed | The target branch replaced the failing API | Revise the approach to fit the new API. |
+| A reviewer requested a fix | Another PR landed the fix and its regression test | Retire the task if the current goal is covered. |
+
+The CLI labels the [outcome and its source](reference.md#handoffs).
+The skill checks it against the latest request, working files, and
+available PR or target information. A recommendation to retire work
+leaves the thread, branches, and PRs untouched.
+
 ## What changed in 7.4.0
 
 Godpowers kept the eight commands and added a read-only view to the CLI.

@@ -26,6 +26,10 @@ async function runCheck(root, { fail = false } = {}) {
   }
 }
 
+function passAttestation(root, kind, summary) {
+  return evidence.attest(root, kind, { pass: true, summary, expectTree: gitTools.treeFingerprint(root) });
+}
+
 test('stop gate allows when nothing changed or the project is not godpowers 7', () => {
   assert.equal(gate.stopGate(tempDir()).block, false);
   const v6 = gitRepo();
@@ -118,8 +122,8 @@ test('ship gate needs the declared check, review, security, and no open critical
   await evidence.verify(root, 'true');
   assert.equal(byName(gate.shipGate(root)).verify.ok, false, 'another command does not count');
   await runCheck(root);
-  evidence.attest(root, 'review', { pass: true, summary: 'clean' });
-  evidence.attest(root, 'harden', { pass: true, summary: 'no findings' });
+  passAttestation(root, 'review', 'clean');
+  passAttestation(root, 'harden', 'no findings');
   result = gate.shipGate(root);
   assert.equal(result.ok, true);
   write(root, '.godpowers/STATE.md', stateText({ verify: CHECK, risks: ['- [ ] critical: auth bypass in /admin', '- [ ] high: missing rate limit'] }));
@@ -175,8 +179,8 @@ test('the ship gate fails outside git, whatever the ledger holds', async () => {
   };
   notRepo(gate.shipGate(root));
   await evidence.verify(root, CHECK);
-  evidence.attest(root, 'review', { pass: true, summary: 'ok' });
-  evidence.attest(root, 'harden', { pass: true, summary: 'ok' });
+  evidence.append(root, { kind: 'review', tree: null, head: null, verdict: 'pass', summary: 'ok', diff: null });
+  evidence.append(root, { kind: 'harden', tree: null, head: null, verdict: 'pass', summary: 'ok' });
   const checks = notRepo(gate.shipGate(root));
   assert.equal(checks.review.ok, false);
   assert.equal(checks.harden.ok, false);
@@ -203,8 +207,8 @@ const setState = (root, overrides) => write(root, '.godpowers/STATE.md', stateTe
 test('a review and a security record do not survive any edit, documentation included', async () => {
   const root = checkedRepo();
   await runCheck(root);
-  evidence.attest(root, 'review', { pass: true, summary: 'clean' });
-  evidence.attest(root, 'harden', { pass: true, summary: 'no findings' });
+  passAttestation(root, 'review', 'clean');
+  passAttestation(root, 'harden', 'no findings');
   assert.equal(gate.shipGate(root).ok, true);
   assert.equal(byName(gate.shipGate(root)).review.detail, 'review passed on the current code');
   write(root, 'README.md', 'a new readme');
@@ -214,8 +218,8 @@ test('a review and a security record do not survive any edit, documentation incl
   assert.equal(byName(result).verify.ok, false, 'and the check');
   assert.equal(result.ok, false);
   await runCheck(root);
-  evidence.attest(root, 'review', { pass: true, summary: 'clean again' });
-  evidence.attest(root, 'harden', { pass: true, summary: 'still none' });
+  passAttestation(root, 'review', 'clean again');
+  passAttestation(root, 'harden', 'still none');
   assert.equal(gate.shipGate(root).ok, true, 'recording again on the new code satisfies the gate');
   write(root, 'src/app.js', 'module.exports = 2;\n');
   result = gate.shipGate(root);
@@ -313,7 +317,7 @@ test('normal risk needs a check and a review, but not a security record', async 
   assert.match(byName(result).review.detail, /god-review/);
   assert.equal(byName(result).harden.ok, true);
   assert.equal(byName(result).harden.detail, 'not required for a normal-risk change (no high-risk paths since v1.0.0)');
-  evidence.attest(root, 'review', { pass: true, summary: 'clean' });
+  passAttestation(root, 'review', 'clean');
   result = gate.shipGate(root);
   assert.equal(result.ok, true);
   assert.equal(byName(result).review.detail, 'review passed on the current code');
@@ -323,13 +327,13 @@ test('high risk needs a check, a review, and a security record', async () => {
   const root = releasedRepo();
   write(root, 'src/auth/token.js', 'module.exports = 1;\n');
   await runCheck(root);
-  evidence.attest(root, 'review', { pass: true, summary: 'clean' });
+  passAttestation(root, 'review', 'clean');
   let result = gate.shipGate(root);
   assert.equal(result.tier, 'high');
   assert.equal(result.ok, false);
   assert.match(byName(result).harden.detail, /god-harden/);
   assert.match(byName(result).tier.detail, /^high risk since v1\.0\.0 \(.{7}\): 1 changed path matches high-risk patterns since v1\.0\.0$/);
-  evidence.attest(root, 'harden', { pass: true, summary: 'no findings' });
+  passAttestation(root, 'harden', 'no findings');
   result = gate.shipGate(root);
   assert.equal(result.ok, true);
   setState(root, { risk: 'src/other/**' });
@@ -342,14 +346,14 @@ test('a record the tier does not require still warns when it failed on this code
   const root = releasedRepo();
   write(root, 'src/app.js', 'module.exports = 2;\n');
   await runCheck(root);
-  evidence.attest(root, 'review', { pass: true, summary: 'clean' });
+  passAttestation(root, 'review', 'clean');
   evidence.attest(root, 'harden', { pass: false, summary: 'found something' });
   let result = gate.shipGate(root);
   assert.equal(result.ok, true, 'normal risk does not require a security record');
   assert.equal(byName(result).harden.severity, 'warning');
   assert.equal(byName(result).harden.ok, false);
   assert.match(byName(result).harden.detail, /the last security record failed on the current code \(not required for a normal-risk change\)/);
-  evidence.attest(root, 'harden', { pass: true, summary: 'fixed' });
+  passAttestation(root, 'harden', 'fixed');
   assert.equal(byName(gate.shipGate(root)).harden.severity, 'ok');
 
   const docsOnly = releasedRepo();
@@ -372,7 +376,7 @@ test('test-guard findings are a non-blocking warning with the first three', asyn
   const result = gate.shipGate(root);
   assert.equal(byName(result).tests.severity, 'warning');
   assert.match(byName(result).tests.detail, /^4 test-guard finding\(s\) since v1\.0\.0: deleted-test test\/app\.test\.js; skip-marker test\/a\.test\.js:1; skip-marker test\/b\.test\.js:1; \.\.\. \(run `.* tests`\)$/);
-  evidence.attest(root, 'review', { pass: true, summary: 'clean' });
+  passAttestation(root, 'review', 'clean');
   assert.equal(gate.shipGate(root).ok, true, 'the warning does not block');
   const clean = releasedRepo();
   assert.equal(byName(gate.shipGate(clean)).tests, undefined);

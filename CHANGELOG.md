@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.5.0] - 2026-12-18
+
+### Fixed
+
+- A late review or security pass can no longer attach to files edited
+  while the reviewer was working, even if HEAD stayed the same.
+
+### Upgrade
+
+- **Breaking change for scripts and older skills.** Run `godpowers fingerprint`
+  before starting a review or security audit. Pass the captured value as
+  `--expect-tree <hash>` to `record review --pass` or `record harden --pass`.
+  If the files changed or you lost the value, start a new review.
+  Existing ledger entries still work. Failure and ship commands are unchanged.
+- Update the Claude Code plugin through `/plugin` or rerun the installer
+  for CLI installations. Skills from 7.4 that call the floating `@7`
+  CLI omit the required argument. For T3 Code
+  with Claude Code and Codex, run `npx -y @hxp-tools/godpowers@latest --t3 --global`
+  and restart the agent session. Add `--claude` or `--codex` for one provider.
+
+### Added
+
+- The `--t3` installer sets up Claude Code and Codex for T3 Code threads.
+  It uses the same provider installations as the terminal.
+- `status --handoff` reports a reason, suggested next action and source
+  for each outcome. Record a pending decision or blocker in `STATE.md`
+  with `outcome` and `reason`. A handoff cannot authorize a release.
+- When you ask to catch up, `/god-status` checks whether an earlier
+  blocker still applies before recommending that you continue, revise
+  the approach or retire the work. It keeps the inspection read-only.
+- The prompt hook names the fields that changed and flags open critical
+  risks. Changing only the state date leaves the next prompt quiet.
+- `record review --correction "scope: observation"` saves a verified finding
+  with a review. `reviews --corrections` surfaces repeats for a regression
+  test or a scoped decision. It leaves policy and project files alone.
+
 ## [7.4.4] - 2026-12-17
 
 ### Fixed

@@ -57,7 +57,7 @@ test/                 node:test suites
 | `git.js` | Read-only snapshots and the tree fingerprint, changed paths, release base, diffs, lines removed since HEAD, and `readAt` (a file at a commit: absent is null, unreadable throws) |
 | `evidence.js` | The evidence ledger: run and record checks, reuse, waivers, attestations, chain |
 | `fast.js` | Matches the caller's `--expect` template before file selection, then replaces each `{files}` (only a standalone word outside quotes, judged by a small POSIX quote scanner; anything else is refused) with `"$@"` and runs `/bin/sh -c <script> godpowers-fast <file>...`, so file names are arguments and never shell source (a command with `{files}` is refused on Windows); skips files that resolve outside the project, and runs without writing the ledger; `fast --hook` reads a PostToolUse payload, checks the edited file, and exits 2 with the output on failure |
-| `reviews.js` | Review rounds since the last pass, and the three-round warning |
+| `reviews.js` | Review rounds, growth and retry warnings, and recurring corrections |
 | `verdict.js` | The pasteable verdict block from the ledger and git; judges like the ship gate, claims no pass on a damaged ledger, exits 0 whatever the evidence says |
 | `drift.js` | Base drift: whether the target branch changed files this change also touches, from local refs only (never fetches) |
 | `stats.js` | Numbers computed from the ledger |
@@ -66,7 +66,7 @@ test/                 node:test suites
 | `gate.js` | Stop gate and the tiered ship gate |
 | `lint.js` | Structural checks on `.godpowers/` files |
 | `prose.js` | Advisory prose notes for PLAN.md and DECISIONS.md |
-| `status.js` | Status view, session brief and the opt-in handoff comparing the working snapshot with HEAD |
+| `status.js` | Status, session brief and opt-in handoff including evidence, a HEAD comparison and an advisory outcome |
 | `hooks.js` | SessionStart, UserPromptSubmit, Stop, and PreToolUse handlers for Claude Code and Codex |
 | `private-temp.js` | Validate ownership, permissions and file types for hook storage |
 | `turn.js` | Local Git reads and per-session change detection for the prompt hook |
@@ -103,6 +103,13 @@ fingerprint algorithm version), `prev` (the digest of the record before it),
 and `digest` (a SHA-256 over its own canonical JSON). `readAll` reports digest
 mismatches and invalid lines as errors, and chain breaks (from merges) as
 warnings.
+
+For a review or security audit, the caller captures `fingerprint` before
+the reviewer starts. A new pass must supply that exact value with
+`--expect-tree`. The ledger writer compares it with the worktree before
+taking the append lock and stores the supplied value. A later edit can make the
+record stale but cannot attach that pass to the edit. The lock serializes
+ledger writers. It cannot freeze the filesystem during a review.
 
 Every record matches only the exact `tree`; there is no second, narrower
 fingerprint, so any edit, documentation included, makes a record stale (records
@@ -204,6 +211,14 @@ Review rounds are bounded: `reviews` counts failed review records since the
 last passing one and says to stop and rethink the approach at three. A
 re-review is scoped to the change since the last reviewed `head`, and
 dismissed findings are passed on so they are not raised again.
+Reviewers can also record corrections. The opt-in report groups the same
+scope and observation across different review IDs. Corrections carry no
+authority and never affect the gates.
+
+The handoff outcome is advisory. Saved constraints can explain a stop.
+Positive outcomes require a current declared check and a clean comparison
+with HEAD. `complete` describes a task whose saved stage is done. The ship
+gate independently checks the release requirements.
 
 The command (for `fast`, the `/bin/sh -c` script with its argument list) runs in its own process group. A timeout, or a signal to the CLI,
 ends the whole group; on Windows the tree is ended with `taskkill`. The CLI
@@ -224,6 +239,9 @@ condition. It accepts both `tool_name` and Grok Build's `toolName` on stdin.
 - **UserPromptSubmit** compares a separate, small record of [project
   changes](docs/reference.md#changes-between-turns) with the previous
   observation. It sends a short advisory to the agent only on change.
+  Small state files use field hashes so an updated date alone stays
+  quiet. Fixed guidance identifies meaningful changes without copying
+  project text into the prompt.
   It never advances the Stop baseline or reads the conversation history.
 - **Stop** compares the current snapshot with the session's starting one (or
   HEAD). It allows the stop when nothing changed, only documentation changed, or
@@ -249,6 +267,10 @@ to avoid echoing prompt fragments. Other handlers show internal errors
 as system messages.
 
 ## Install
+
+T3 Code loads skills through the provider running the thread. `--t3`
+selects the Claude Code and Codex installers, optionally narrowed to one.
+They share the existing provider directories and trust settings.
 
 The CLI checks all selected hosts before writing. With `--local`, it resolves
 the project root and refuses to traverse symlinks beneath it. Claude Code
