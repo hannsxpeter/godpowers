@@ -10,4 +10,4 @@ Give Grok Build the project brief and changed-field reminders while preserving c
 
 ## Slices
 - [x] 1. (behavior) Relay context in Grok Build and exercise all four hooks in a trusted test repository.
-- [ ] 2. (behavior) Publish the verified release and check the npm package.
+- [x] 2. (behavior) Publish the verified release and check the npm package.
