@@ -16,4 +16,4 @@ Keep reviews tied to the files a reviewer saw and make handoffs clear across too
 - [x] 2. (behavior) Refine the prompt hook and handoff report.
 - [x] 3. (behavior) Surface recurring review corrections.
 - [x] 4. (behavior) Install for T3 Code through the selected providers.
-- [ ] 5. (behavior) Verify, review, merge, publish and check the public artifact.
+- [x] 5. (behavior) Verify, review, merge, publish and check the public artifact.
