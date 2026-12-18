@@ -11,8 +11,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Output of `npx @hxp-tools/godpowers --version`
-      placeholder: "7.0.1"
+      description: Report the version you used. Run `godpowers doctor` or `npx @hxp-tools/godpowers@7 doctor` to compare CLI and host versions.
     validations:
       required: true
 
@@ -23,10 +22,21 @@ body:
       options:
         - Claude Code
         - Codex
-        - Grok Build
+        - T3 Code with Claude Code
+        - T3 Code with Codex
+        - Grok Build or Cursor
         - Windsurf
         - OpenCode
         - Gemini CLI
+        - GitHub Copilot
+        - Augment
+        - Trae
+        - Cline
+        - Kilo
+        - Antigravity
+        - Qwen Code
+        - CodeBuddy
+        - Pi
         - Other
     validations:
       required: true
@@ -35,7 +45,7 @@ body:
     id: what-happened
     attributes:
       label: What happened?
-      description: Describe the bug. Include the slash command you ran.
+      description: Describe the bug. Include the command or skill you used.
       placeholder: I ran `/god-build` and...
     validations:
       required: true
@@ -63,7 +73,7 @@ body:
     id: state
     attributes:
       label: Project state
-      description: Output of `npx @hxp-tools/godpowers doctor` and `npx @hxp-tools/godpowers status`, if applicable
+      description: Share relevant details from `godpowers doctor` and `godpowers status`. Remove private paths and project details.
     validations:
       required: false
 
@@ -71,7 +81,7 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: Relevant hook or command output, and the last lines of `.godpowers/evidence.jsonl` if useful
+      description: Include the relevant error message. Remove secrets and private information before posting.
       render: shell
     validations:
       required: false
