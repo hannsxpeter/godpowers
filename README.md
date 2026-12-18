@@ -1,21 +1,75 @@
+![A request moves through planning, coding, review and release.](https://raw.githubusercontent.com/hannsxpeter/godpowers/main/docs/assets/godpowers.webp)
+
 # Godpowers
 
-[![npm version](https://img.shields.io/npm/v/%40hxp-tools%2Fgodpowers?label=npm&color=cb3837)](https://www.npmjs.com/package/@hxp-tools/godpowers)
-[![Release 7.5.0](https://img.shields.io/badge/release-v7.5.0-2563eb)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.5.0)
-[![T3 Code](https://img.shields.io/badge/T3_Code-Claude_%2B_Codex-7c3aed)](#t3-code)
+[![npm version](https://img.shields.io/npm/v/%40hxp-tools%2Fgodpowers?label=npm&labelColor=101722&color=69edb8)](https://www.npmjs.com/package/@hxp-tools/godpowers)
+[![Release 7.5.0](https://img.shields.io/badge/release-v7.5.0-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.5.0)
+[![T3 Code](https://img.shields.io/badge/T3_Code-Claude_%2B_Codex-f2ebdd?labelColor=101722)](#t3-code)
 [![CI on main](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-f2ebdd?labelColor=101722)](LICENSE)
 
-**Godpowers** is an open-source toolkit for planning, building, reviewing,
-and shipping software with Claude Code and Codex, including in [T3 Code](#t3-code).
+**Plan, build, review and ship software with your coding agent.**
 
-It combines reusable skills, specialized agents, automated checks, and
-persistent project memory into a shared development workflow.
-
-Give `/god` a task in plain language. For a bug, it guides the agent through
-reproducing the failure and checking the fix. For a larger feature, it can
-break the work into steps and bring in a second agent to review the changes.
+Describe the task in plain language. Use `/god` in Claude Code or
+`$god` in Codex and [T3 Code](#t3-code). Godpowers helps the agent plan
+the work, run your tests and bring in an independent reviewer.
 You decide when to ship.
+
+[Install](#install) · [Workflow](#how-it-works) · [New in 7.5](#whats-new-in-75) · [Commands](#commands)
+
+## Install
+
+With Node.js 18 or later, run these commands in your terminal to install or
+update Godpowers in both tools. Omit either host flag if you only use one.
+
+```sh
+npx -y @hxp-tools/godpowers@latest --claude --codex --global
+npx -y @hxp-tools/godpowers@latest doctor
+```
+
+In Codex, review new hooks under `/hooks`. In your repository, run
+`/god-init` in Claude Code or `$god-init` in Codex once to set up the project.
+
+See [installation options](docs/reference.md#installation) for local installs
+and other hosts. The guide covers Grok Build rules, agents and the Git
+commit check through Claude Code hooks.
+If you configured a [per-edit hook](docs/reference.md#per-edit-feedback-hook)
+before 7.4.1, update it to pass the reviewed template with `--expect`.
+
+### T3 Code
+
+Run this on the machine that runs your T3 agents.
+
+```sh
+npx -y @hxp-tools/godpowers@latest --t3 --global
+```
+
+This installs the same Claude Code and Codex skills, agents and hooks used
+in the terminal. Add `--codex` or `--claude` to select just one. If both
+are already up to date, skip the install.
+
+In T3 Code, run **Restart agent session**. Type `$god-init` once per
+project. Use `$god` for a task or `$god-status` for a read-only handoff.
+[Provider setup and limits](docs/reference.md#t3-code).
+
+## How it works
+
+The examples use Claude Code's slash commands. In Codex and T3 Code,
+replace the leading `/` with `$`.
+
+Suppose you want customers to download their orders. Start with
+`/god Add a CSV export for orders.` Godpowers chooses the steps the
+task needs. In this example, the export touches private data, so the
+agent checks who can download it.
+
+![Plan the columns, test and build the exporter, review it, check access and release when asked.](https://raw.githubusercontent.com/hannsxpeter/godpowers/main/docs/assets/workflow.svg)
+
+For a small fix, the agent can go straight to the change and its tests.
+For a release, it checks that the evidence still matches your files.
+
+Claude Code and Codex share [project files](docs/reference.md#project-files)
+in `.godpowers/`. Commit that directory with your code. In a new session,
+ask “Catch me up” to see what landed and what still needs work.
 
 ## What's new in 7.5
 
@@ -35,51 +89,6 @@ review. If you use the Claude Code plugin, update Godpowers through
 - **Repeated corrections can become tests.** Record a review observation
   and its scope. Look for repeats before adding a regression test or a
   project decision. [See an example](docs/reference.md#recurring-corrections).
-
-## How it works
-
-Skills guide the work. Specialized agents can take on tasks such as code
-review. Hooks remind the agent to run your project's checks before it
-finishes. The command-line tool records which version of the code passed
-so you can tell when a later edit makes a result out of date.
-
-Claude Code and Codex read the same [project files](docs/reference.md#project-files)
-in `.godpowers/`. Commit that directory with your code so you can start a
-feature in one tool and pick it up in the other with the plan, decisions,
-and test results intact.
-
-## Install
-
-With Node.js 18 or later, run these commands in your terminal to install or
-update Godpowers in both tools. Omit either host flag if you only use one.
-
-```sh
-npx -y @hxp-tools/godpowers@latest --claude --codex --global
-npx -y @hxp-tools/godpowers@latest doctor
-```
-
-In Codex, review new hooks under `/hooks`. Open your repository in Claude
-Code or Codex and run `/god-init` once to set up the project.
-
-See [installation options](docs/reference.md#installation) for local installs
-and other hosts. The guide covers Grok Build rules, agents and the Git
-commit check through Claude Code hooks.
-If you configured a [per-edit hook](docs/reference.md#per-edit-feedback-hook)
-before 7.4.1, update it to pass the reviewed template with `--expect`.
-
-### T3 Code
-
-Run this on the machine that runs your T3 agents.
-
-```sh
-npx -y @hxp-tools/godpowers@latest --t3 --global
-```
-
-This installs the same Claude Code and Codex skills, agents and hooks used
-in the terminal. Add `--codex` or `--claude` to select just one. If both
-are already up to date, skip the install. In T3 Code, run **Restart agent
-session** and type `$god-init` once per project. Use `$god` for a task or
-`$god-status` for a read-only handoff. [Provider setup and limits](docs/reference.md#t3-code).
 
 ## Try it in a project
 
