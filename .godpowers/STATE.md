@@ -1,7 +1,7 @@
 ---
 godpowers: 7
 project: godpowers
-stage: done
+stage: ship
 verify: npm test
 fast: node scripts/check-text.js
 docs: README.md, CHANGELOG.md, CONTRIBUTING.md, ARCHITECTURE.md, SECURITY.md, INSPIRATION.md, CODE_OF_CONDUCT.md, docs/**
@@ -13,11 +13,12 @@ updated: 2026-12-18
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
-- Released 7.5.3 at 2eada2d after merging PR #116. The npm archive matches the package used for live Grok Build 2.0.15 tests. The signature, provenance, README and clean install passed.
-- Verified the full brief after a text-only opening, changed-goal guidance on resume and both commit dry-run outcomes. Stop requested verification for a code change and stayed quiet on verified code.
+- Reproduced the stale PID bug on 7.5.3. The new Grok marker bypassed the old lock without touching its owner.
+- Stopped a live lock holder and simulated process ID reuse. The next prompt recovered while the unrelated process was still running.
+- Verified all four hooks in Grok Build 2.0.15. The full local checks and independent review passed.
 
 ## Next
-- Recheck native startup and prompt context delivery when Grok Build changes its hook support.
+- Publish 7.5.4 from the checked tag and verify the public archive and Mac installation.
 
 ## Risks
-- [ ] low: If the OS reuses a dead hook process ID, that session can miss context until the new process exits. Start a fresh session to restore delivery.
+- none

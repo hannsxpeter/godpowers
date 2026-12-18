@@ -269,8 +269,16 @@ alongside verification feedback. It excludes free-form notes from the
 advisory because Grok treats Stop feedback as a new turn. The stage
 appears only once. The full brief remains pending for the first eligible
 shell call, even if a text-only turn came first.
-A private lock directory identifies its owner by process ID and a random
-token. A later hook can reclaim it after the owning process exits.
+
+On macOS and Linux the hook opens the read end of a private named pipe
+before publishing the lock directory. The OS closes that descriptor even
+when a hook dies unexpectedly. A competing hook probes the write end
+without waiting or sending data. Only `ENXIO` proves there is no reader.
+Recovery removes just the observed token, so a replacement owner keeps
+its lock. A reassigned process ID has no bearing on ownership.
+
+The Grok marker key changed in 7.5.4. The next observation seeds a fresh
+marker and leaves any 7.5.3 lock alone. The Stop baseline is separate.
 Delivery clears pending context under the same lock. Shutdown
 and cancellation leave the marker alone. With the gate off, the shell
 hook can still deliver context but Stop cannot extend the turn.

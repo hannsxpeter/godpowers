@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.5.4] - 2026-12-18
+
+### Fixed
+
+- Grok Build can recover session context and change reminders after a
+  hook crashes, even if another process gets its ID. A live hook keeps its
+  lock. Refresh the imported hooks with
+  `npx -y @hxp-tools/godpowers@latest --claude --global` and restart Grok
+  Build. See the [setup guide](docs/reference.md#grok-build).
+
 ## [7.5.3] - 2026-12-18
 
 ### Fixed

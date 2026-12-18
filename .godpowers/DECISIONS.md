@@ -116,3 +116,8 @@ Scope: OpenCode global and project installs. Leave provider settings and other h
 Observation: Grok Build 2.0.15 invokes the startup and prompt hooks but drops their context. Either hook can run first.
 Decision: Queue a brief flag and fixed field labels per project and session. Reserve the full brief for the first eligible shell call, even after a text-only turn. Stop starts a new turn, so limit its fallback to fixed status and reminders. Preserve denials and verification feedback.
 Scope: Imported Claude hooks with a matching Grok event and session on systems with private POSIX turn storage.
+
+## 2026-12-18: Identify an active Grok hook by its open pipe
+Observation: A process ID can be reused while a 7.5.3 lock still names its former owner. A timeout also cannot distinguish a dead process from a paused one.
+Decision: Hold a private pipe reader for the duration of the lock. Recover only when a nonblocking probe proves that the reader has gone. Give the new protocol its own marker key.
+Scope: Grok Build turn markers on POSIX hosts. Preserve the native Claude Code and Codex markers and all Stop baselines.
