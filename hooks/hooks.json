@@ -43,7 +43,6 @@
         "hooks": [
           {
             "type": "command",
-            "if": "Bash(git *)",
             "command": "node",
             "args": ["${CLAUDE_PLUGIN_ROOT}/bin/godpowers.js", "hook", "pre-tool-use"],
             "timeout": 60

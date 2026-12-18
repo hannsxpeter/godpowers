@@ -9,6 +9,32 @@ function breakState(root) {
   write(root, '.godpowers/STATE.md', stateText({ risks: ['- critical: missing checkbox'] }));
 }
 
+test('Claude Code and Grok Build enforce the same commit check over JSON stdin', () => {
+  const cwd = v7Repo();
+  git(cwd, 'config', 'alias.save', 'commit');
+  const check = event => hooks.runHook('pre-tool-use', JSON.stringify({ cwd, ...event })).stdout;
+  const events = command => [
+    { tool_name: 'Bash', tool_input: { command } },
+    { toolName: 'run_terminal_command', toolInput: { command } },
+    { toolName: 'Bash', toolInput: { command } }
+  ];
+  for (const event of events('git commit -m ok')) assert.equal(check(event), '');
+  breakState(cwd);
+  for (const command of ['git commit -m broken', 'git status && git save', 'git add file && git commit']) {
+    for (const event of events(command)) {
+      const output = JSON.parse(check(event)).hookSpecificOutput;
+      assert.equal(output.hookEventName, 'PreToolUse');
+      assert.equal(output.permissionDecision, 'deny');
+      assert.match(output.permissionDecisionReason, /godpowers lint found 1 error/);
+    }
+  }
+  for (const command of ['git status', 'git commit-tree', 'npm test']) {
+    for (const event of events(command)) assert.equal(check(event), '');
+  }
+  assert.equal(check({ toolName: 'read_file', toolInput: { command: 'git commit' } }), '');
+  assert.equal(check({ toolName: 'run_terminal_command', toolInput: {} }), '');
+});
+
 test('pre-tool-use recognizes commit aliases without executing them', () => {
   const cwd = v7Repo();
   git(cwd, 'config', 'alias.save', 'commit -m save');

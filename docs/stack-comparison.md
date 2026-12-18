@@ -21,7 +21,7 @@ also miss the behavior the user cares about.
 
 Two projects share a name. [peadar/pstack](https://github.com/peadar/pstack)
 reads stack traces from processes and core files. It could supply diagnostic
-evidence for a particular bug. The article discusses the Cursor workflow
+evidence for a particular bug. The article discusses the pstack workflow
 above and links through its [source list](https://github.com/manjunani/mstack/blob/main/docs/comparison-2026-11.md)
 to [Michael Denyer's port](https://github.com/michael-denyer/pstack-claude).
 

@@ -23,7 +23,7 @@ body:
       options:
         - Claude Code
         - Codex
-        - Cursor
+        - Grok Build
         - Windsurf
         - OpenCode
         - Gemini CLI

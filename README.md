@@ -41,7 +41,9 @@ npx -y @hxp-tools/godpowers@latest doctor
 In Codex, review new hooks under `/hooks`. Open your repository in Claude
 Code or Codex and run `/god-init` once to set up the project.
 
-See [installation options](docs/reference.md#installation) for other setups.
+See [installation options](docs/reference.md#installation) for local installs
+and other hosts. The guide covers Grok Build rules, agents and the Git
+commit check through Claude Code hooks.
 If you configured a [per-edit hook](docs/reference.md#per-edit-feedback-hook)
 before 7.4.1, update it to pass the reviewed template with `--expect`.
 
