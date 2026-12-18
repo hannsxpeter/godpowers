@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.5.2] - 2026-12-18
+
+### Fixed
+
+- OpenCode can load all nine skills and four subagents on its own. Run
+  `npx -y @hxp-tools/godpowers@latest --opencode --global` and restart
+  OpenCode. Use `--local` for one project.
+- The installer migrates recognized files from the old flat layout and
+  preserves custom profiles. `doctor` checks the native files and reports
+  the old layout. Use `doctor --local` to check a project's OpenCode install.
+
 ## [7.5.1] - 2026-12-18
 
 ### Changed

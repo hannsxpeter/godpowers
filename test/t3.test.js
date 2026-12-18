@@ -7,7 +7,7 @@ const { tempDir, run, write } = require('./helpers');
 function sandbox(t) {
   const cwd = tempDir('gp-t3-');
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
-  return { cwd, env: { HOME: cwd, USERPROFILE: cwd } };
+  return { cwd, env: { HOME: cwd, USERPROFILE: cwd, XDG_CONFIG_HOME: '' } };
 }
 
 test('T3 Code uses both provider installs, supports reinstall, and leaves T3 settings alone', async t => {

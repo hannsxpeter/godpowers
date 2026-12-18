@@ -106,3 +106,8 @@ Scope: Godpowers installation for T3 Code.
 Observation: Scripts and older skills using the floating @7 CLI omit --expect-tree. Accepting those passes could certify edits made after the review.
 Decision: Make a compatibility exception for the 7.5.0 safety fix. Require a new review if the original fingerprint was lost. Tell users to update their skills and scripts before recording new passes.
 Scope: New passing review and harden records only. Existing evidence remains readable.
+
+## 2026-12-18: Install native OpenCode profiles
+Observation: Flat files under ~/.opencode passed doctor even though standalone OpenCode could not discover them.
+Decision: Write skill directories and Markdown subagents in the active profile. Check their contents and verify discovery with OpenCode in isolated homes.
+Scope: OpenCode global and project installs. Leave provider settings and other hosts alone.
