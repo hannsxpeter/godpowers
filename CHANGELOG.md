@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.5.3] - 2026-12-18
+
+### Fixed
+
+- Grok Build now receives the Godpowers project brief and changed-field
+  reminders through a shell hook. For turns without a shell call, a single
+  follow-up reports the stage and reminders without quoting saved notes.
+  Refresh the imported hooks with
+  `npx -y @hxp-tools/godpowers@latest --claude --global`, then restart
+  Grok Build in a trusted project. See the [setup guide](docs/reference.md#grok-build).
+
 ## [7.5.2] - 2026-12-18
 
 ### Fixed

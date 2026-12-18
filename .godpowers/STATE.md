@@ -1,7 +1,7 @@
 ---
 godpowers: 7
 project: godpowers
-stage: done
+stage: ship
 verify: npm test
 fast: node scripts/check-text.js
 docs: README.md, CHANGELOG.md, CONTRIBUTING.md, ARCHITECTURE.md, SECURITY.md, INSPIRATION.md, CODE_OF_CONDUCT.md, docs/**
@@ -13,12 +13,12 @@ updated: 2026-12-18
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
-- Released 7.5.2 at 416a3a5 after merging PR #115. The npm archive, README, signature and provenance match the tag.
-- OpenCode 2.3.2 loaded all nine skills and four subagents from the public package in an isolated home. Checked the prompt bodies and resolved permissions without running a model.
-- Global and project upgrades passed for all 12 earlier 7.x releases. Verified rollback to 7.5.1 and reinstall.
+- Verified all four hooks in a trusted Grok Build 2.0.15 repository. The model reported an unseen project name and the exact reminder for a changed goal.
+- Confirmed the invalid commit dry run never reached Git. Stop requested verification once and stayed quiet after a passing check.
+- The Stop fallback limits project context to the stage and fixed reminders. A later hook can recover a lock left by an interrupted process.
 
 ## Next
-- Run a live Grok Build commit dry run in a trusted test folder when included usage is available.
+- Publish 7.5.3 from the verified main commit and check the public npm archive.
 
 ## Risks
-- none
+- [ ] low: If the OS reuses a dead hook process ID, that session can miss context until the new process exits. Start a fresh session to restore delivery.

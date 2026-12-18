@@ -19,12 +19,30 @@ the four hook events are `SessionStart`, `UserPromptSubmit`, `PreToolUse`
 and `Stop`. Check trust separately in Codex with `/hooks`. The CLI can
 report registration even when a hook still needs approval.
 
-Use `godpowers --grok-build --global` to install Grok Build rules and agents.
-`--grok` and `--cursor` select the same installation under `~/.cursor`.
-For the Git commit check, install the Claude Code hooks with
-`godpowers --claude --global`. Grok Build imports those hooks when Claude
-compatibility is enabled and the project is trusted. Run `grok inspect`
-in the project to check the Bash matcher and folder trust.
+### Grok Build
+
+Install the rules and agents, then install the four hooks that Grok Build
+imports from Claude Code. Restart Grok Build in a project you trust.
+
+```bash
+npx -y @hxp-tools/godpowers@latest --grok-build --global
+npx -y @hxp-tools/godpowers@latest --claude --global
+grok inspect
+```
+
+`--grok` and `--cursor` select the same rules and agents under `~/.cursor`.
+In the inspection output, check folder trust, Claude compatibility and all
+four Godpowers hooks. The `PreToolUse` matcher should be `Bash`.
+
+Grok Build 2.0.15 ignores context returned directly by `SessionStart` and
+`UserPromptSubmit`. On macOS and Linux, Godpowers delivers the project
+brief and any changes since the last prompt through the first eligible
+shell call. The model sees that context after choosing the command.
+If no shell call carries it, `Stop` can continue the turn once with the
+workflow stage and fixed reminders. It omits the project name, goal and
+saved next step from this fallback. The first later shell call still carries
+the full project brief.
+A denied commit stays blocked. With the gate off, there is no Stop fallback.
 
 ### OpenCode
 
@@ -85,12 +103,12 @@ depends on the provider session and its trust settings.
 ### Install from a tag
 
 To use a specific release before it reaches npm, clone its tag into a
-new directory. These commands install 7.5.2 for both hosts and check the
+new directory. These commands install 7.5.3 for both hosts and check the
 result. The installer runs directly from source with Node.js 18 or later.
 
 ```bash
-git clone --depth 1 --branch v7.5.2 https://github.com/hannsxpeter/godpowers.git godpowers-7.5.2
-cd godpowers-7.5.2
+git clone --depth 1 --branch v7.5.3 https://github.com/hannsxpeter/godpowers.git godpowers-7.5.3
+cd godpowers-7.5.3
 node bin/godpowers.js --version
 node bin/godpowers.js --claude --codex --global
 node bin/godpowers.js doctor

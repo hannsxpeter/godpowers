@@ -1,13 +1,13 @@
-# Godpowers 7.5.2
+# Godpowers 7.5.3
 
 ## Goal
-Make all nine skills and four agents available in a standalone OpenCode install.
+Give Grok Build the project brief and changed-field reminders while preserving commit checks and verification.
 
 ## Requirements
-- R1. Support native discovery. Done when: OpenCode lists the nine skills and four subagents in clean global, XDG and project profiles.
-- R2. Migrate safely. Done when: upgrades and removal preserve custom content and avoid symlinks, and doctor detects the old layout.
-- R3. Publish 7.5.2. Done when: the reviewed tag matches npm, and OpenCode loads the public package.
+- R1. Deliver context once. Done when: Grok can report a hidden project name and the guidance for an edited field, including on resume.
+- R2. Preserve the gates. Done when: a valid commit dry run reaches Git, an invalid one is denied and Stop requests verification for untested code.
+- R3. Release 7.5.3. Done when: the reviewed tag matches the npm archive and a clean install passes the smoke test.
 
 ## Slices
-- [x] 1. (behavior) Install and diagnose standalone OpenCode skills and agents.
-- [x] 2. (behavior) Verify migration and native discovery, then publish and check the public package.
+- [x] 1. (behavior) Relay context in Grok Build and exercise all four hooks in a trusted test repository.
+- [ ] 2. (behavior) Publish the verified release and check the npm package.

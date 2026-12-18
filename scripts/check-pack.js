@@ -21,6 +21,7 @@ const required = [
   'bin/godpowers.js',
   'lib/cli.js',
   'lib/hooks.js',
+  'lib/turn.js',
   'lib/install.js',
   'skills/godpowers/SKILL.md',
   ...['god', 'god-init', 'god-plan', 'god-build', 'god-review', 'god-harden', 'god-ship', 'god-status'].map(name => `skills/${name}/SKILL.md`),
@@ -30,9 +31,9 @@ const required = [
 const forbidden = /^(test|scripts|docs|\.godpowers|\.github|\.claude-plugin|hooks|coverage)\//;
 const missing = required.filter(file => !files.includes(file));
 const extra = files.filter(file => forbidden.test(file));
-// 7.5.2 includes native OpenCode profiles and flat-file migration.
-// Keep a small margin above the measured 326 KiB package.
-const maxBytes = 328 * 1024;
+// 7.5.3 includes the Grok Build context relay.
+// Keep a small margin above the measured 334 KiB package.
+const maxBytes = 335 * 1024;
 const problems = [
   ...missing.map(file => `missing: ${file}`),
   ...extra.map(file => `should not ship: ${file}`),

@@ -257,6 +257,24 @@ condition. It accepts both `tool_name` and Grok Build's `toolName` on stdin.
   Stop checks for lint errors after HEAD moves, even when a wrapper hides
   the original command. One reminder covers each affected revision and tree.
 
+Grok Build 2.0.15 discards startup and prompt context. On systems with
+a user ID, the event and session ID supplied by Grok select a separate
+private turn marker. Either callback can arrive first. Under a bounded
+lock, they save observation hashes, a pending brief flag and changed
+field names. The marker stores no prompt, project text or shell command.
+The first eligible PreToolUse renders the brief from current state and
+returns context without granting permission. A commit denial takes priority.
+At `end_turn`, Stop can deliver the workflow stage and fixed reminders
+alongside verification feedback. It excludes free-form notes from the
+advisory because Grok treats Stop feedback as a new turn. The stage
+appears only once. The full brief remains pending for the first eligible
+shell call, even if a text-only turn came first.
+A private lock directory identifies its owner by process ID and a random
+token. A later hook can reclaim it after the owning process exits.
+Delivery clears pending context under the same lock. Shutdown
+and cancellation leave the marker alone. With the gate off, the shell
+hook can still deliver context but Stop cannot extend the turn.
+
 Hook input is read from file descriptor 0 directly. Checking
 `process.stdin.isTTY` would switch it to non-blocking mode and make large or
 late payloads read as empty.
