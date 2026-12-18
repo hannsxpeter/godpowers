@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Grok Build can load the Claude Code commit hook. The handler starts for
+  each Bash command in Claude Code and each terminal command in Grok Build.
+  It runs the project linter only for Git commits and known commit aliases.
+  Reinstall the Claude Code hooks to replace the incompatible condition.
+- The installer and `doctor` now display Grok Build. The new `--grok-build`
+  and `--grok` flags share the existing `--cursor` installation.
+
 ## [7.4.3] - 2026-12-17
 
 ### Documentation

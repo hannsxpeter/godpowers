@@ -212,9 +212,10 @@ started still holds the output pipes.
 
 ## Hooks
 
-The installer registers four command hooks. Claude Code gets them in
-`settings.json`, with a PreToolUse filter for Bash Git commands. Codex gets them in `hooks.json`. Both hosts send the same JSON on
-stdin.
+The installer registers four command hooks in Claude Code's `settings.json`
+and Codex's `hooks.json`. PreToolUse matches Bash. The handler checks for
+Git commands because Grok Build skips hooks with a Claude-specific `if`
+condition. It accepts both `tool_name` and Grok Build's `toolName` on stdin.
 
 - **SessionStart** takes one snapshot for the brief and the initial
   baseline. It preserves an existing baseline on resume. Session files

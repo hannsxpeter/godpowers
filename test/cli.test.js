@@ -88,6 +88,35 @@ test('install and uninstall through the CLI', async () => {
   assert.match(all.out, /Pi: 9 skills/);
 });
 
+test('host selection accepts only registered runtimes and explicit aliases', async t => {
+  const home = tempDir('gp-host-flags-');
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const env = { HOME: home, USERPROFILE: home };
+  for (const flag of ['--constructor', '--toString', '--__proto__']) {
+    assert.deepEqual(cli.parseArgs([flag]).runtimes, []);
+    const result = await run([flag, '--global'], { env });
+    assert.equal(result.code, 2);
+    assert.match(result.err, /no host selected/);
+  }
+});
+
+test('Grok Build uses the existing .cursor paths and only installs once across aliases', async t => {
+  const home = tempDir('gp-grok-');
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const env = { HOME: home, USERPROFILE: home };
+  for (const flag of ['--grok-build', '--grok', '--cursor']) {
+    assert.deepEqual(cli.parseArgs([flag]).runtimes, ['cursor']);
+  }
+  const result = await run(['--grok-build', '--cursor', '--global'], { env });
+  assert.equal(result.code, 0);
+  assert.equal(result.out.match(/Grok Build: 9 skills/g)?.length, 1);
+  assert.ok(fs.existsSync(path.join(home, '.cursor/rules/god.md')));
+  const doctor = await run(['doctor'], { env });
+  assert.match(doctor.out, /Grok Build\n  skills: 9\/9/);
+  const removed = await run(['--cursor', '--global', '--uninstall'], { env });
+  assert.match(removed.out, /Grok Build: removed/);
+});
+
 test('local installer validates each host before changing the project', async t => {
   const root = tempDir('gp-local-scope-');
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

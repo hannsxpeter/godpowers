@@ -75,7 +75,7 @@ test('Claude Code install writes skill directories, agents, runtime, and hooks, 
   assert.equal(settings.hooks.SessionStart.length, 2, 'existing hooks are kept');
   assert.match(settings.hooks.Stop[0].hooks[0].command, /^node ".*\.claude\/godpowers\/bin\/godpowers\.js" hook stop$/);
   const pre = settings.hooks.PreToolUse.find(g => g.matcher === 'Bash');
-  assert.equal(pre.hooks[0].if, 'Bash(git *)');
+  assert.equal(pre.hooks[0].if, undefined, 'Grok Build skips hooks with a Claude-only if condition');
   const cli = `node "${path.join(base, '.claude/godpowers/bin/godpowers.js')}"`;
   const skill = read(base, '.claude/skills/god-build/SKILL.md');
   assert.ok(skill.includes(`${cli} verify`), 'installed skills call the installed CLI');
@@ -85,6 +85,27 @@ test('Claude Code install writes skill directories, agents, runtime, and hooks, 
   assert.equal(settings.hooks.PreToolUse.length, 2);
   install.install('claude', { srcDir: SRC, base });
   assert.equal(ownCommands(json(base, '.claude/settings.json').hooks).length, 4, 'reinstalling does not duplicate hooks');
+});
+
+test('reinstall replaces the old Git filter without disturbing another Bash hook', () => {
+  const base = tempDir();
+  const opts = { srcDir: SRC, base };
+  install.install('claude', opts);
+  const file = '.claude/settings.json';
+  const settings = json(base, file);
+  const [group] = settings.hooks.PreToolUse;
+  const expected = { ...group.hooks[0] };
+  assert.equal(expected.if, undefined);
+  group.hooks[0].if = 'Bash(git *)';
+  const other = { type: 'command', if: 'Bash(npm *)', command: 'echo custom' };
+  group.hooks.push(other);
+  write(base, file, JSON.stringify(settings));
+  install.install('claude', opts);
+  const groups = json(base, file).hooks.PreToolUse;
+  assert.deepEqual(groups, [
+    { matcher: 'Bash', hooks: [other] },
+    { matcher: 'Bash', hooks: [expected] }
+  ]);
 });
 
 test('Codex install uses ~/.agents/skills, TOML agents, and hooks.json', () => {

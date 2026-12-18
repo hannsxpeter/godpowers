@@ -17,6 +17,13 @@ the four hook events are `SessionStart`, `UserPromptSubmit`, `PreToolUse`
 and `Stop`. Check trust separately in Codex with `/hooks`. The CLI can
 report registration even when a hook still needs approval.
 
+Use `godpowers --grok-build --global` to install Grok Build rules and agents.
+`--grok` and `--cursor` select the same installation under `~/.cursor`.
+For the Git commit check, install the Claude Code hooks with
+`godpowers --claude --global`. Grok Build imports those hooks when Claude
+compatibility is enabled and the project is trusted. Run `grok inspect`
+in the project to check the Bash matcher and folder trust.
+
 ### Install from a tag
 
 To use a specific release before it reaches npm, clone its tag into a

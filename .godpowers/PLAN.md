@@ -1,14 +1,14 @@
-# Godpowers 7.4.3
+# Grok Build and Claude Code commit hooks
 
 ## Goal
-Use the same description on GitHub, npm and the Claude Code marketplace. Upgrade both global hosts.
+Keep the Git commit check working in Claude Code and Grok Build.
 
 ## Requirements
-- R1. Align descriptions. Done when: All three manifests and npm match GitHub About.
-- R2. Publish 7.4.3. Done when: The public archive and its provenance match the release tag.
-- R3. Update both hosts. Done when: The global CLI, Codex and Claude Code report 7.4.3 with local settings intact.
+- R1. Fix hook registration. Done when: Grok Build discovers the Bash hook without a compatibility warning and reinstalls preserve other hooks.
+- R2. Check both event formats. Done when: Invalid project state blocks direct commits and simple aliases, while valid commits and unrelated commands pass.
+- R3. Rename the host. Done when: The installer and doctor show Grok Build and the existing install path and flag still work.
 
 ## Slices
-- [x] 1. (refactor) Align package and plugin metadata.
-- [x] 2. (behavior) Publish and verify 7.4.3.
-- [x] 3. (behavior) Upgrade the global CLI and both host installations.
+- [x] 1. (behavior) Register the portable matcher and check both shell event formats.
+- [x] 2. (behavior) Update the host name, install flags and documentation.
+- [x] 3. (behavior) Check the installed hooks in a disposable repository.

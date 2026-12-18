@@ -1,7 +1,7 @@
 ---
 godpowers: 7
 project: godpowers
-stage: done
+stage: review
 verify: npm test
 fast: node scripts/check-text.js
 docs: README.md, CHANGELOG.md, CONTRIBUTING.md, ARCHITECTURE.md, SECURITY.md, INSPIRATION.md, CODE_OF_CONDUCT.md, docs/**
@@ -13,11 +13,12 @@ updated: 2026-12-17
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
-- Released 7.4.3 on npm and GitHub at 80463c6. The registry and plugin descriptions match GitHub About. The public archive and signed provenance match the tag.
-- Verified the global CLI, Codex and Claude Code on 7.4.3. Both hosts passed all four hook checks.
+- Grok Build and Claude Code share a Bash hook that recognizes both terminal event formats. The installer keeps the original paths and supports both names.
+- Claude Code blocked a commit dry run with invalid state and allowed it after the correction. Grok Build registered all four hooks without warnings. Replaying its terminal events through the registered command passed.
+- All 442 tests and the release checks passed. The fix is unreleased.
 
 ## Next
-- No release work remains. Start a new plan for the next change.
+- For a live Grok Build check, run the commit dry run in a trusted test folder when included usage is available.
 
 ## Risks
 - none
