@@ -31,9 +31,9 @@ const required = [
 const forbidden = /^(test|scripts|docs|\.godpowers|\.github|\.claude-plugin|hooks|coverage)\//;
 const missing = required.filter(file => !files.includes(file));
 const extra = files.filter(file => forbidden.test(file));
-// 7.5.3 includes the Grok Build context relay.
-// Keep a small margin above the measured 334 KiB package.
-const maxBytes = 335 * 1024;
+// 7.5.4 uses private pipes to recover abandoned Grok Build locks.
+// Keep a small margin above the measured 336 KiB package.
+const maxBytes = 337 * 1024;
 const problems = [
   ...missing.map(file => `missing: ${file}`),
   ...extra.map(file => `should not ship: ${file}`),

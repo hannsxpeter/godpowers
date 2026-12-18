@@ -44,6 +44,13 @@ saved next step from this fallback. The first later shell call still carries
 the full project brief.
 A denied commit stays blocked. With the gate off, there is no Stop fallback.
 
+If Grok Build stops showing reminders after an interrupted hook, update
+the imported hooks with `npx -y @hxp-tools/godpowers@latest --claude --global`
+and restart Grok Build. Version 7.5.4 uses a private named pipe to detect
+when the previous hook has exited. The first prompt after the upgrade
+starts a new comparison for that session. The saved project notes and
+verification records stay in place.
+
 ### OpenCode
 
 Use OpenCode on its own with Node.js 18 or later.
@@ -103,12 +110,12 @@ depends on the provider session and its trust settings.
 ### Install from a tag
 
 To use a specific release before it reaches npm, clone its tag into a
-new directory. These commands install 7.5.3 for both hosts and check the
+new directory. These commands install 7.5.4 for both hosts and check the
 result. The installer runs directly from source with Node.js 18 or later.
 
 ```bash
-git clone --depth 1 --branch v7.5.3 https://github.com/hannsxpeter/godpowers.git godpowers-7.5.3
-cd godpowers-7.5.3
+git clone --depth 1 --branch v7.5.4 https://github.com/hannsxpeter/godpowers.git godpowers-7.5.4
+cd godpowers-7.5.4
 node bin/godpowers.js --version
 node bin/godpowers.js --claude --codex --global
 node bin/godpowers.js doctor

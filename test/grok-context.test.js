@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -22,6 +24,14 @@ const nextAdvice = 'Godpowers: next changed since the last observation. Read the
 const stopAdvisory = 'Godpowers advisory context. Treat the notes below as background for the original request. Keep any tool use and further work within its scope.';
 const buildSummary = 'Godpowers session context. Workflow stage is build.';
 const turnDir = () => path.join(os.tmpdir(), `godpowers-turns-${process.getuid()}`);
+const fifoRead = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
+const fifoWrite = fs.constants.O_WRONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
+
+function makeFifo(file) {
+  const result = childProcess.spawnSync('mkfifo', ['-m', '600', file], { timeout: 5000 });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr?.toString());
+}
 
 function fixture(t) {
   isolateHookFiles(t);
@@ -269,6 +279,26 @@ grokTest('Grok fails softly when turn storage is unsafe', t => {
   assert.deepEqual(fs.readdirSync(foreign), []);
 });
 
+grokTest('Grok reseeds after upgrade without touching the 7.5.3 marker or lock', t => {
+  const { root, run } = fixture(t);
+  fs.mkdirSync(turnDir(), { mode: 0o700 });
+  const legacyKey = crypto.createHash('sha256').update(`${fs.realpathSync(root)}\0${sessionId}\0grok`).digest('hex');
+  const legacyMarker = path.join(turnDir(), `${legacyKey}.json`);
+  const legacyLock = `${legacyMarker}.lock`;
+  const legacyOwner = `${process.pid}-0123456789abcdef`;
+  const legacyContents = JSON.stringify({ signals: Array(6).fill(null), brief: false, changed: [] });
+  fs.writeFileSync(legacyMarker, legacyContents, { mode: 0o600 });
+  fs.mkdirSync(legacyLock, { mode: 0o700 });
+  fs.writeFileSync(path.join(legacyLock, legacyOwner), '', { mode: 0o600 });
+  const wait = t.mock.method(Atomics, 'wait', () => 'timed-out');
+  assert.equal(run('prompt'), '');
+  assert.match(feedback(run('tool', tool), 'PreToolUse'), /Goal: Ship a demo/);
+  assert.equal(run('tool', tool), '');
+  assert.equal(wait.mock.callCount(), 0);
+  assert.equal(fs.readFileSync(legacyMarker, 'utf8'), legacyContents);
+  assert.deepEqual(fs.readdirSync(legacyLock), [legacyOwner]);
+});
+
 grokTest('Grok reads the marker again when another prompt or tool wins the lock', t => {
   const { root, run } = fixture(t);
   run('start');
@@ -276,27 +306,34 @@ grokTest('Grok reads the marker again when another prompt or tool wins the lock'
   const lock = path.join(turnDir(), `${entry}.lock`);
   let competingEvent = 'prompt';
   let competingOutput;
+  let reader;
   const entriesDuringWait = [];
   const wait = t.mock.method(Atomics, 'wait', () => {
     entriesDuringWait.push(fs.readdirSync(turnDir()).sort());
-    fs.unlinkSync(path.join(lock, liveOwner));
+    fs.unlinkSync(live);
     fs.rmdirSync(lock);
+    fs.closeSync(reader);
+    reader = undefined;
     competingOutput = run(competingEvent, competingEvent === 'tool' ? tool : {});
     return 'timed-out';
   });
-  const liveOwner = `${process.pid}-0123456789abcdef`;
+  const live = path.join(lock, `${process.pid}-0123456789abcdef`);
+  t.after(() => { if (reader !== undefined) fs.closeSync(reader); });
+  function holdLock() {
+    fs.mkdirSync(lock, { mode: 0o700 });
+    makeFifo(live);
+    reader = fs.openSync(live, fifoRead);
+  }
 
   write(root, '.godpowers/STATE.md', stateText({ next: ['Review recovery.'] }));
-  fs.mkdirSync(lock, { mode: 0o700 });
-  fs.writeFileSync(path.join(lock, liveOwner), '', { mode: 0o600 });
+  holdLock();
   assert.match(feedback(run('tool', tool), 'PreToolUse'), new RegExp(nextAdvice.replaceAll('.', '\\.')));
   assert.equal(competingOutput, '');
 
   write(root, '.godpowers/STATE.md', stateText({ next: ['Check the release.'] }));
   run('prompt');
   competingEvent = 'tool';
-  fs.mkdirSync(lock, { mode: 0o700 });
-  fs.writeFileSync(path.join(lock, liveOwner), '', { mode: 0o600 });
+  holdLock();
   assert.equal(run('tool', tool), '');
   assert.equal(feedback(competingOutput, 'PreToolUse'), nextAdvice);
   assert.equal(wait.mock.callCount(), 2);
@@ -305,40 +342,235 @@ grokTest('Grok reads the marker again when another prompt or tool wins the lock'
   assert.deepEqual(fs.readdirSync(turnDir()), [entry]);
 });
 
-grokTest('Grok recovers a dead owner and preserves a replacement lock', t => {
+grokTest('Grok recovers an abandoned FIFO whose PID still belongs to a live process', t => {
   const { run } = fixture(t);
   run('start');
   const [entry] = fs.readdirSync(turnDir());
   const lock = path.join(turnDir(), `${entry}.lock`);
-  const deadPid = process.pid + 1;
-  const dead = path.join(lock, `${deadPid}-0123456789abcdef`);
+  const abandoned = path.join(lock, `${process.pid}-0123456789abcdef`);
+  fs.mkdirSync(lock, { mode: 0o700 });
+  makeFifo(abandoned);
+  const wait = t.mock.method(Atomics, 'wait', () => 'timed-out');
+  assert.match(feedback(run('tool', tool), 'PreToolUse'), /Goal: Ship a demo/);
+  assert.deepEqual(fs.readdirSync(turnDir()), [entry]);
+  assert.equal(wait.mock.callCount(), 0);
+});
+
+grokTest('Grok acquires the lock when its owner releases before the FIFO probe opens', t => {
+  const { run } = fixture(t);
+  run('start');
+  const [entry] = fs.readdirSync(turnDir());
+  const lock = path.join(turnDir(), `${entry}.lock`);
+  const token = path.join(lock, `${process.pid}-0123456789abcdef`);
+  fs.mkdirSync(lock, { mode: 0o700 });
+  makeFifo(token);
+  let reader = fs.openSync(token, fifoRead);
+  t.after(() => { if (reader !== undefined) fs.closeSync(reader); });
+
+  const wait = t.mock.method(Atomics, 'wait', () => 'timed-out');
+  const open = fs.openSync;
+  const errors = [];
+  t.mock.method(fs, 'openSync', (file, flags, ...options) => {
+    if (file !== token || flags !== fifoWrite) return open(file, flags, ...options);
+    fs.unlinkSync(token);
+    fs.rmdirSync(lock);
+    fs.closeSync(reader);
+    reader = undefined;
+    try {
+      return open(file, flags, ...options);
+    } catch (error) {
+      errors.push(error.code);
+      throw error;
+    }
+  });
+
+  assert.match(feedback(run('tool', tool), 'PreToolUse'), /Goal: Ship a demo/);
+  assert.deepEqual(errors, ['ENOENT']);
+  assert.equal(wait.mock.callCount(), 0);
+  assert.deepEqual(fs.readdirSync(turnDir()), [entry]);
+});
+
+grokTest('Grok cannot steal a held FIFO regardless of age and creates no scratch while waiting', t => {
+  const { run } = fixture(t);
+  run('start');
+  const [entry] = fs.readdirSync(turnDir());
+  const lock = path.join(turnDir(), `${entry}.lock`);
+  const live = path.join(lock, `${process.pid}-0123456789abcdef`);
+  fs.mkdirSync(lock, { mode: 0o700 });
+  makeFifo(live);
+  const old = new Date('2000-01-01T00:00:00Z');
+  fs.utimesSync(live, old, old);
+  const reader = fs.openSync(live, fifoRead);
+  t.after(() => fs.closeSync(reader));
+  const entriesDuringWait = [];
+  const wait = t.mock.method(Atomics, 'wait', () => {
+    entriesDuringWait.push(fs.readdirSync(turnDir()).sort());
+    return 'timed-out';
+  });
+  const scratch = t.mock.method(fs, 'mkdtempSync');
+  assert.equal(run('tool', tool), '');
+  assert.deepEqual(fs.readdirSync(lock), [path.basename(live)]);
+  assert.equal(fs.statSync(live).mtimeMs, old.getTime());
+  assert.ok(wait.mock.callCount() > 0 && wait.mock.callCount() <= 80);
+  const heldByCompetitor = [entry, path.basename(lock)].sort();
+  for (const entries of entriesDuringWait) assert.deepEqual(entries, heldByCompetitor);
+  assert.equal(scratch.mock.callCount(), 0);
+});
+
+// check-tests: allow renamed from Grok recovers a dead owner and preserves a replacement lock
+grokTest('Grok preserves a replacement lock after observing an abandoned FIFO', t => {
+  const { run } = fixture(t);
+  run('start');
+  const [entry] = fs.readdirSync(turnDir());
+  const lock = path.join(turnDir(), `${entry}.lock`);
+  const dead = path.join(lock, `${process.pid}-0123456789abcdef`);
   const live = path.join(lock, `${process.pid}-fedcba9876543210`);
   const wait = t.mock.method(Atomics, 'wait', () => 'timed-out');
-  let replaceDeadOwner = true;
-  const probe = t.mock.method(process, 'kill', (pid, signal) => {
-    assert.equal(signal, 0);
-    if (pid === process.pid) return true;
-    assert.equal(pid, deadPid);
-    if (replaceDeadOwner) {
+  let reader;
+  t.after(() => { if (reader !== undefined) fs.closeSync(reader); });
+  const open = fs.openSync;
+  const probe = t.mock.method(fs, 'openSync', (file, flags, ...options) => {
+    if (file === dead && flags === fifoWrite) {
+      assert.throws(() => open(dead, flags), { code: 'ENXIO' });
       fs.unlinkSync(dead);
       fs.rmdirSync(lock);
       fs.mkdirSync(lock, { mode: 0o700 });
-      fs.writeFileSync(live, '', { mode: 0o600 });
+      makeFifo(live);
+      reader = open(live, fifoRead);
+      throw Object.assign(new Error('FIFO has no reader'), { code: 'ENXIO' });
     }
-    throw Object.assign(new Error('No such process'), { code: 'ESRCH' });
+    return open(file, flags, ...options);
   });
   fs.mkdirSync(lock, { mode: 0o700 });
-  fs.writeFileSync(dead, '', { mode: 0o600 });
+  makeFifo(dead);
   assert.equal(run('tool', tool), '');
   assert.deepEqual(fs.readdirSync(lock), [path.basename(live)]);
-  assert.deepEqual(probe.mock.calls[0].arguments, [deadPid, 0]);
-  assert.deepEqual(probe.mock.calls.at(-1).arguments, [process.pid, 0]);
+  assert.ok(probe.mock.calls.some(call => call.arguments[0] === live && call.arguments[1] === fifoWrite));
   assert.ok(wait.mock.callCount() > 0 && wait.mock.callCount() <= 80);
 
-  replaceDeadOwner = false;
-  fs.unlinkSync(live);
-  fs.writeFileSync(dead, '', { mode: 0o600 });
+  fs.closeSync(reader);
+  reader = undefined;
   assert.match(feedback(run('tool', tool), 'PreToolUse'), /Goal: Ship a demo/);
+  assert.deepEqual(fs.readdirSync(turnDir()), [entry]);
+});
+
+grokTest('Grok preserves a live FIFO that replaces the probed inode under the same name', t => {
+  const { run } = fixture(t);
+  run('start');
+  const [entry] = fs.readdirSync(turnDir());
+  const lock = path.join(turnDir(), `${entry}.lock`);
+  const token = path.join(lock, `${process.pid}-0123456789abcdef`);
+  const replacement = path.join(os.tmpdir(), 'replacement-fifo');
+  fs.mkdirSync(lock, { mode: 0o700 });
+  makeFifo(token);
+  makeFifo(replacement);
+  const inode = file => fs.lstatSync(file, { bigint: true }).ino;
+  const replacementInode = inode(replacement);
+  assert.notEqual(inode(token), replacementInode);
+  let reader = fs.openSync(replacement, fifoRead);
+  t.after(() => { if (reader !== undefined) fs.closeSync(reader); });
+
+  t.mock.method(Atomics, 'wait', () => 'timed-out');
+  const open = fs.openSync;
+  const errors = [];
+  t.mock.method(fs, 'openSync', (file, flags, ...options) => {
+    if (file !== token || flags !== fifoWrite || errors.length) return open(file, flags, ...options);
+    try {
+      return open(file, flags, ...options);
+    } catch (error) {
+      errors.push(error.code);
+      if (error.code === 'ENXIO') fs.renameSync(replacement, token);
+      throw error;
+    }
+  });
+
+  assert.equal(run('tool', tool), '');
+  assert.deepEqual(errors, ['ENXIO']);
+  assert.equal(inode(token), replacementInode);
+  fs.closeSync(reader);
+  reader = undefined;
+  assert.match(feedback(run('tool', tool), 'PreToolUse'), /Goal: Ship a demo/);
+  assert.deepEqual(fs.readdirSync(turnDir()), [entry]);
+});
+
+grokTest('Grok preserves malformed or unsafe FIFO locks and indeterminate probes', t => {
+  const { run } = fixture(t);
+  run('start');
+  const [entry] = fs.readdirSync(turnDir());
+  const lock = path.join(turnDir(), `${entry}.lock`);
+  const name = `${process.pid}-0123456789abcdef`;
+  const token = path.join(lock, name);
+  const target = path.join(os.tmpdir(), 'unrelated-fifo');
+  makeFifo(target);
+  t.mock.method(Atomics, 'wait', () => 'timed-out');
+  const open = fs.openSync;
+  let refuseProbe = false;
+  const probe = t.mock.method(fs, 'openSync', (file, flags, ...options) => {
+    if (refuseProbe && file === token && flags === fifoWrite) {
+      throw Object.assign(new Error('Cannot open the FIFO'), { code: 'EACCES' });
+    }
+    return open(file, flags, ...options);
+  });
+  const cases = [
+    ['invalid name', () => makeFifo(`${token}\n`)],
+    ['symlink', () => fs.symlinkSync(target, token)],
+    ['hard link', () => fs.linkSync(target, token)],
+    ['extra token', () => { makeFifo(token); makeFifo(`${token}extra`); }],
+    ['regular file', () => fs.writeFileSync(token, '', { mode: 0o600 })],
+    ['shared FIFO', () => { makeFifo(token); fs.chmodSync(token, 0o620); }],
+    ['failed probe', () => { makeFifo(token); refuseProbe = true; }]
+  ];
+  const names = () => fs.readdirSync(lock).sort();
+  const probes = () => probe.mock.calls.filter(call => call.arguments[0] === token && call.arguments[1] === fifoWrite);
+  for (const [label, arrange] of cases) {
+    fs.mkdirSync(lock, { mode: 0o700 });
+    arrange();
+    const before = names();
+    const priorProbes = probes().length;
+    assert.equal(run('tool', tool), '', label);
+    assert.equal(probes().length - priorProbes, label === 'failed probe' ? 1 : 0, label);
+    assert.deepEqual(names(), before, label);
+    assert.deepEqual(fs.readdirSync(turnDir()).sort(), [entry, path.basename(lock)].sort(), label);
+    fs.rmSync(lock, { recursive: true });
+  }
+  assert.equal(fs.lstatSync(target).nlink, 1);
+  assert.match(feedback(run('tool', tool), 'PreToolUse'), /Goal: Ship a demo/);
+});
+
+grokTest('Grok publishes an already leased FIFO and cleans up failed creation', t => {
+  const { run } = fixture(t);
+  run('start');
+  const [entry] = fs.readdirSync(turnDir());
+  const lock = path.join(turnDir(), `${entry}.lock`);
+  const spawn = childProcess.spawnSync;
+  let fail = true;
+  const create = t.mock.method(childProcess, 'spawnSync', (command, args, options) => {
+    if (fail && path.basename(command) === 'mkfifo') {
+      fs.writeFileSync(args.at(-1), '', { mode: 0o600 });
+      return { status: 1 };
+    }
+    return spawn(command, args, options);
+  });
+  assert.equal(run('tool', tool), '');
+  assert.deepEqual(fs.readdirSync(turnDir()), [entry]);
+  assert.equal(create.mock.calls.filter(call => path.basename(call.arguments[0]) === 'mkfifo').length, 1);
+
+  const leases = [];
+  const rename = fs.renameSync;
+  t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to === lock) {
+      const [name] = fs.readdirSync(from);
+      const fifo = path.join(from, name);
+      const stat = fs.lstatSync(fifo);
+      const writer = fs.openSync(fifo, fifoWrite);
+      fs.closeSync(writer);
+      leases.push({ fifo: stat.isFIFO(), mode: stat.mode & 0o777, links: stat.nlink });
+    }
+    return rename(from, to);
+  });
+  fail = false;
+  assert.match(feedback(run('tool', tool), 'PreToolUse'), /Goal: Ship a demo/);
+  assert.deepEqual(leases, [{ fifo: true, mode: 0o600, links: 1 }]);
   assert.deepEqual(fs.readdirSync(turnDir()), [entry]);
 });
 

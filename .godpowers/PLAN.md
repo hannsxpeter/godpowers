@@ -1,13 +1,13 @@
-# Godpowers 7.5.3
+# Godpowers 7.5.4
 
 ## Goal
-Give Grok Build the project brief and changed-field reminders while preserving commit checks and verification.
+Keep Grok Build context delivery working after an interrupted hook and process ID reuse.
 
 ## Requirements
-- R1. Deliver context once. Done when: Grok can report a hidden project name and the guidance for an edited field, including on resume.
-- R2. Preserve the gates. Done when: a valid commit dry run reaches Git, an invalid one is denied and Stop requests verification for untested code.
-- R3. Release 7.5.3. Done when: the reviewed tag matches the npm archive and a clean install passes the smoke test.
+- R1. Recover safely. Done when: a dead owner cannot block later observations and a live or replacement owner keeps its lock.
+- R2. Test the integration. Done when: Grok Build receives context after an interrupted hook and the commit and Stop checks pass live.
+- R3. Ship 7.5.4. Done when: the npm archive matches the reviewed tag and the Mac runs the verified package with local settings intact.
 
 ## Slices
-- [x] 1. (behavior) Relay context in Grok Build and exercise all four hooks in a trusted test repository.
-- [x] 2. (behavior) Publish the verified release and check the npm package.
+- [x] 1. (behavior) Change Grok turn locking and verify crash recovery and all four hooks.
+- [ ] 2. (behavior) Publish from the checked tag, update the Mac and verify the installed runtime.
