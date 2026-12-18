@@ -84,7 +84,7 @@ test('install and uninstall through the CLI', async () => {
   const local = await run(['--cursor', '--local'], { cwd: project });
   assert.equal(local.code, 0);
   assert.ok(fs.existsSync(path.join(project, '.cursor/rules/god.md')));
-  const all = await run(['--all'], { env: { HOME: home, USERPROFILE: home } });
+  const all = await run(['--all'], { env: { HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: '' } });
   assert.match(all.out, /Pi: 9 skills/);
 });
 

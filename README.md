@@ -3,7 +3,7 @@
 # Godpowers
 
 [![npm version](https://img.shields.io/npm/v/%40hxp-tools%2Fgodpowers?label=npm&labelColor=101722&color=69edb8)](https://www.npmjs.com/package/@hxp-tools/godpowers)
-[![Release 7.5.1](https://img.shields.io/badge/release-v7.5.1-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.5.1)
+[![Release 7.5.2](https://img.shields.io/badge/release-v7.5.2-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.5.2)
 [![T3 Code](https://img.shields.io/badge/T3_Code-Claude_%2B_Codex-f2ebdd?labelColor=101722)](#t3-code)
 [![CI on main](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f2ebdd?labelColor=101722)](LICENSE)
@@ -51,6 +51,18 @@ are already up to date, skip the install.
 In T3 Code, run **Restart agent session**. Type `$god-init` once per
 project. Use `$god` for a task or `$god-status` for a read-only handoff.
 [Provider setup and limits](docs/reference.md#t3-code).
+
+### OpenCode
+
+Install all nine skills and four subagents directly in OpenCode.
+
+```sh
+npx -y @hxp-tools/godpowers@latest --opencode --global
+```
+
+Restart OpenCode and ask it to use the `god-init` skill in your project.
+See [OpenCode setup](docs/reference.md#opencode) for local installs,
+upgrades and verification.
 
 ## How it works
 

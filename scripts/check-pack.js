@@ -30,9 +30,9 @@ const required = [
 const forbidden = /^(test|scripts|docs|\.godpowers|\.github|\.claude-plugin|hooks|coverage)\//;
 const missing = required.filter(file => !files.includes(file));
 const extra = files.filter(file => forbidden.test(file));
-// 7.5 adds review binding, corrections, handoff outcomes and field reminders.
-// Keep a small margin above the measured 310 KiB package.
-const maxBytes = 312 * 1024;
+// 7.5.2 includes native OpenCode profiles and flat-file migration.
+// Keep a small margin above the measured 326 KiB package.
+const maxBytes = 328 * 1024;
 const problems = [
   ...missing.map(file => `missing: ${file}`),
   ...extra.map(file => `should not ship: ${file}`),

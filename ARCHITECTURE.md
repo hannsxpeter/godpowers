@@ -281,13 +281,21 @@ the project root and refuses to traverse symlinks beneath it. Claude Code
 local and plugin hooks pass script paths in an argument vector. Generated
 POSIX shell commands escape path metacharacters.
 
-`install.install(host)` first validates the host's settings or hooks file, then
-removes 6.x leftovers and copies skills and agents. Claude Code and Codex
-get skill directories. Other hosts get flat files. For Codex only, the
-installer includes each skill's `agents/openai.yaml`, omits Claude Code's
+`install.install(host)` checks the destination before copying skills and
+agents. Claude Code, Codex and OpenCode get skill directories. The other
+hosts get flat files. Only the Codex installer includes each skill's
+`agents/openai.yaml`. It omits Claude Code's
 `argument-hint` from the active skill and writes agents as TOML.
 
-The installer copies `bin/`, `lib/`, the original skill and agent sources
+OpenCode uses the global XDG config directory or a project `.opencode/`.
+It gets native Markdown subagents and no hooks. The installer checks
+each destination for conflicts before writing. A content digest in a
+frontmatter comment identifies unchanged files for updates and removal.
+Migration checks flat files against stock contents for the same path
+from 7.0.0 through 7.5.1. A global config or profile root can be a
+symlink. Paths inside it and project installs reject linked destinations.
+
+For the two hosts with hooks, the installer copies `bin/`, `lib/`, the original skill and agent sources
 (which `doctor` and `budget` read), and `package.json` to `<host>/godpowers/`
 with a `.godpowers-runtime` marker and merges the hook entries.
 The copy is built in a staging folder beside the old one, the old one

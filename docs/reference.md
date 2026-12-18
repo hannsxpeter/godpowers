@@ -28,20 +28,35 @@ in the project to check the Bash matcher and folder trust.
 
 ### OpenCode
 
-On OpenCode 2, `godpowers --opencode --global` alone leaves the skills and
-agents undiscovered. It writes flat Markdown files under `~/.opencode/`.
+Use OpenCode on its own with Node.js 18 or later.
 
-- **Skills.** OpenCode can reuse `~/.agents/skills/` from Codex and
-  `~/.claude/skills/` from Claude Code. For OpenCode alone, copy each
-  `~/.opencode/skills/<name>.md` to
-  [`~/.config/opencode/skills/<name>/SKILL.md`](https://opencode.ai/docs/skills/).
-  Keep the file's `name` and `description`. The directory name must match `name`.
-- **Agents.** Create a [native profile](https://opencode.ai/docs/agents/)
-  under `~/.config/opencode/agents/<name>.md` for each role. Reuse the
-  instructions from `~/.opencode/agents/<name>.md` with OpenCode frontmatter.
-  Set `mode: subagent` and allow edits only for `god-executor`. Run
-  `opencode debug agents` and check for `god-executor`, `god-planner`,
-  `god-reviewer` and `god-security-auditor`.
+```bash
+npx -y @hxp-tools/godpowers@latest --opencode --global
+npx -y @hxp-tools/godpowers@latest doctor
+```
+
+Look for 9/9 skills and 4/4 agents under OpenCode. Restart OpenCode and
+ask it to use the `god-status` skill. Run `opencode debug agents` to check
+for `god-executor`, `god-planner`, `god-reviewer` and `god-security-auditor`.
+
+The global profile is `~/.config/opencode` or `$XDG_CONFIG_HOME/opencode`
+when the variable points to an absolute path. For one project, run the
+installer with `--local` in its root and check with `doctor --local`.
+That checks OpenCode in the current directory's `.opencode` folder.
+
+Each profile contains [skills](https://opencode.ai/docs/skills/) in
+`skills/<name>/SKILL.md` and [subagents](https://opencode.ai/docs/agents/)
+in `agents/<name>.md`. The planner and both reviewers deny edits and ask
+before running shell commands. The executor inherits your permissions.
+You choose the provider and model. The installer adds no hooks.
+
+To upgrade from 7.0.0 through 7.5.1, rerun the installer. It removes
+unchanged stock files from the old flat layout. Check any remaining
+flat files for custom instructions you want to keep. If a custom file
+occupies a required path, move it aside, reinstall and compare the
+two versions before restoring your changes. To remove the installed
+files, repeat the install command with `--uninstall`. Edited files stay
+in place.
 
 ### T3 Code
 
@@ -70,12 +85,12 @@ depends on the provider session and its trust settings.
 ### Install from a tag
 
 To use a specific release before it reaches npm, clone its tag into a
-new directory. These commands install 7.5.1 for both hosts and check the
+new directory. These commands install 7.5.2 for both hosts and check the
 result. The installer runs directly from source with Node.js 18 or later.
 
 ```bash
-git clone --depth 1 --branch v7.5.1 https://github.com/hannsxpeter/godpowers.git godpowers-7.5.1
-cd godpowers-7.5.1
+git clone --depth 1 --branch v7.5.2 https://github.com/hannsxpeter/godpowers.git godpowers-7.5.2
+cd godpowers-7.5.2
 node bin/godpowers.js --version
 node bin/godpowers.js --claude --codex --global
 node bin/godpowers.js doctor
@@ -282,7 +297,7 @@ godpowers tests [--base <ref>] [--json] flag weakened tests since the base
 godpowers risk [--base <ref>] [--json]  low, normal, or high risk since the base
 godpowers gate ship [--base <ref>] [--json] [--onto <ref>]   the release gate, by risk tier
 godpowers lint [--notes] [--json]       validate .godpowers/ files
-godpowers doctor [--json]               installed hosts, registered hooks, 6.x leftovers
+godpowers doctor [--json] [--local]     installed hosts and hooks, or project OpenCode files
 godpowers budget [--json]               prompt size of the shipped skills and agents
 ```
 
