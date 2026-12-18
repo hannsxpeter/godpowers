@@ -86,3 +86,8 @@ Why: A warning cannot corrupt a file or follow a link, and the one line is easy 
 Context: In abf640a, records 44 and 54 both name record 43 as their parent. The first 53 rows match v7.1.0. The second path continues through the 7.4.1 release.
 Decision: Keep rows 1 through 43 and 54 onward active. Preserve the ten other rows unchanged in `.godpowers/archive/v7.1.0/evidence-44-53.jsonl.gz`. They are excluded from active statistics.
 Why: This keeps every original digest and local signature intact. To reconstruct the 111 rows at abf640a, insert the decompressed archive after active row 43 and stop after active row 101. The original SHA-256 is `c6275883d8663f453258b2612b76cd1f2a8028266ba3ec2be7fcec21b88613fe`.
+
+## 2026-12-17: Treat the Grok Build rename as a compatibility fix
+Context: The requested patch release is 7.4.4. Grok Build imports the existing Claude Code hook and uses the same rules and agents as Cursor.
+Decision: Ship the hook fix and the two spelling aliases in 7.4.4. Keep the cursor runtime key, --cursor flag and .cursor paths.
+Why: Both new names select an existing installer. Users can upgrade in place without moving files or registering a second host.

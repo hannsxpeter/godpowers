@@ -8,7 +8,7 @@
       "name": "godpowers",
       "source": "./",
       "description": "Godpowers is an open-source toolkit for planning, building, reviewing, and shipping software with Claude Code and Codex.",
-      "version": "7.4.3"
+      "version": "7.4.4"
     }
   ]
 }

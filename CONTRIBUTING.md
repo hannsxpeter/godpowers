@@ -98,7 +98,7 @@ creating the GitHub release. Keep the tag in place in both cases.
 
 ### Verify the published package
 
-For example, to verify 7.4.3 from a checkout with the tag, compare
+For example, to verify 7.4.4 from a checkout with the tag, compare
 `gitHead` with the tag's commit and `dist.integrity` with the package
 packed from a clean checkout using the publish job's Node and npm versions.
 Local file permissions can change the archive digest. Use a fresh checkout
@@ -106,28 +106,34 @@ with the default file modes when comparing archives.
 Check the provenance link and test the public package in a fresh directory.
 
 ```bash
-git rev-parse 'v7.4.3^{commit}'
-npm view @hxp-tools/godpowers@7.4.3 version gitHead dist.integrity dist.attestations.url --json
+git rev-parse 'v7.4.4^{commit}'
+npm view @hxp-tools/godpowers@7.4.4 version gitHead dist.integrity dist.attestations.url --json
 npm view @hxp-tools/godpowers@latest version --prefer-online
 (
   set -eu
   cd "$(mktemp -d)"
-  npm install --ignore-scripts --no-audit --no-fund @hxp-tools/godpowers@7.4.3
+  npm install --ignore-scripts --no-audit --no-fund @hxp-tools/godpowers@7.4.4
   ./node_modules/.bin/godpowers --version
 )
 ```
 
-### Roll back both global hosts
+### Roll back global installations
 
-To roll back from 7.4.3, back up the settings and remove the
-current hooks with the current installer before installing the previous
-version. Recheck any local per-edit hooks and CLI scripts after rollback.
+Back up settings, custom agents and hooks first. This example assumes all
+four hosts are installed. Keep only the flags for hosts you use. If you
+don't have the Codex runtime, use `npx -y @hxp-tools/godpowers@7.4.4`
+for the uninstall command. Version 7.4.3 uses `--cursor` for Grok Build.
 
 ```bash
-node "$HOME/.codex/godpowers/bin/godpowers.js" --claude --codex --global --uninstall
-npx -y @hxp-tools/godpowers@7.4.2 --claude --codex --global
-npx -y @hxp-tools/godpowers@7.4.2 doctor
+node "$HOME/.codex/godpowers/bin/godpowers.js" --claude --codex --grok-build --antigravity --global --uninstall
+npx -y @hxp-tools/godpowers@7.4.3 --claude --codex --cursor --antigravity --global
+npx -y @hxp-tools/godpowers@7.4.3 doctor
 ```
+
+If you installed the npm CLI globally, also run
+`npm install -g --ignore-scripts @hxp-tools/godpowers@7.4.3`.
+Restore any custom agent settings and recheck local hooks and CLI scripts.
+Rolling back restores the old Claude Code hook condition that Grok Build skips.
 
 Keep published versions and tags intact. Release a fix as a new version.
 
