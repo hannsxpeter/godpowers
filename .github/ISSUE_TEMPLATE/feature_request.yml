@@ -23,12 +23,12 @@ body:
     attributes:
       label: Type of addition
       options:
-        - New slash command
-        - New specialist agent
-        - New workflow YAML
-        - New recipe
-        - New extension pack
-        - Schema change
+        - CLI command or option
+        - Skill or workflow
+        - Agent
+        - Hook or gate
+        - Tool integration
+        - Project state or evidence
         - Documentation
         - Other
     validations:

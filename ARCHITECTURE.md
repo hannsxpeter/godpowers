@@ -42,6 +42,10 @@ scripts/              test runner, text lint, package check, A/B and behavioral 
 test/                 node:test suites
 ```
 
+Keep `docs/assets/hero.svg` and `docs/assets/quest-map.svg` on `main`.
+The published READMEs for 7.3.0 through 7.4.2 load both files directly
+from this branch.
+
 ## Modules
 
 | Module | Responsibility |

@@ -11,7 +11,9 @@ Run the same installer again to upgrade an existing 7.x host. A global npm
 CLI upgrade alone leaves the host copies unchanged. For older installs,
 follow the [6.x migration guide](migrating-from-6.md).
 
-Use `doctor` to compare the running CLI version with each installed host.
+Use `doctor` to compare the CLI version with the copies installed for
+Claude Code and Codex. For other hosts, it checks which files are present.
+Check the host's own list to confirm it loaded the skills and agents.
 The nine skills are the eight commands and one shared skill. From 7.4.0,
 the four hook events are `SessionStart`, `UserPromptSubmit`, `PreToolUse`
 and `Stop`. Check trust separately in Codex with `/hooks`. The CLI can
@@ -23,6 +25,23 @@ For the Git commit check, install the Claude Code hooks with
 `godpowers --claude --global`. Grok Build imports those hooks when Claude
 compatibility is enabled and the project is trusted. Run `grok inspect`
 in the project to check the Bash matcher and folder trust.
+
+### OpenCode
+
+On OpenCode 2, `godpowers --opencode --global` alone leaves the skills and
+agents undiscovered. It writes flat Markdown files under `~/.opencode/`.
+
+- **Skills.** OpenCode can reuse `~/.agents/skills/` from Codex and
+  `~/.claude/skills/` from Claude Code. For OpenCode alone, copy each
+  `~/.opencode/skills/<name>.md` to
+  [`~/.config/opencode/skills/<name>/SKILL.md`](https://opencode.ai/docs/skills/).
+  Keep the file's `name` and `description`. The directory name must match `name`.
+- **Agents.** Create a [native profile](https://opencode.ai/docs/agents/)
+  under `~/.config/opencode/agents/<name>.md` for each role. Reuse the
+  instructions from `~/.opencode/agents/<name>.md` with OpenCode frontmatter.
+  Set `mode: subagent` and allow edits only for `god-executor`. Run
+  `opencode debug agents` and check for `god-executor`, `god-planner`,
+  `god-reviewer` and `god-security-auditor`.
 
 ### T3 Code
 
@@ -51,12 +70,12 @@ depends on the provider session and its trust settings.
 ### Install from a tag
 
 To use a specific release before it reaches npm, clone its tag into a
-new directory. These commands install 7.5.0 for both hosts and check the
+new directory. These commands install 7.5.1 for both hosts and check the
 result. The installer runs directly from source with Node.js 18 or later.
 
 ```bash
-git clone --depth 1 --branch v7.5.0 https://github.com/hannsxpeter/godpowers.git godpowers-7.5.0
-cd godpowers-7.5.0
+git clone --depth 1 --branch v7.5.1 https://github.com/hannsxpeter/godpowers.git godpowers-7.5.1
+cd godpowers-7.5.1
 node bin/godpowers.js --version
 node bin/godpowers.js --claude --codex --global
 node bin/godpowers.js doctor

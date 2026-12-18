@@ -99,7 +99,7 @@ creating the GitHub release. Keep the tag in place in both cases.
 
 ### Verify the published package
 
-For example, to verify 7.5.0 from a checkout with the tag, compare
+From a checkout of the release you want to verify, compare
 `gitHead` with the tag's commit and `dist.integrity` with the package
 packed from a clean checkout using the publish job's Node and npm versions.
 Local file permissions can change the archive digest. Use a fresh checkout
@@ -107,14 +107,18 @@ with the default file modes when comparing archives.
 Check the provenance link and test the public package in a fresh directory.
 
 ```bash
-git rev-parse 'v7.5.0^{commit}'
-npm view @hxp-tools/godpowers@7.5.0 version gitHead dist.integrity dist.attestations.url --json
-npm view @hxp-tools/godpowers@latest version --prefer-online
 (
   set -eu
-  cd "$(mktemp -d)"
-  npm install --ignore-scripts --no-audit --no-fund @hxp-tools/godpowers@7.5.0
-  ./node_modules/.bin/godpowers --version
+  version=$(node -p "require('./package.json').version")
+  git rev-parse "v${version}^{commit}"
+  npm view "@hxp-tools/godpowers@$version" version gitHead dist.integrity dist.attestations.url --json
+  npm view @hxp-tools/godpowers@latest version --prefer-online
+  dir=$(mktemp -d)
+  printf '%s\n' '{"name":"godpowers-smoke","private":true}' > "$dir/package.json"
+  npm install --prefix "$dir" --ignore-scripts --no-audit --no-fund "@hxp-tools/godpowers@$version"
+  installed=$("$dir/node_modules/.bin/godpowers" --version)
+  test "$installed" = "$version"
+  printf 'Verified Godpowers %s in %s\n' "$installed" "$dir"
 )
 ```
 
@@ -123,7 +127,7 @@ npm view @hxp-tools/godpowers@latest version --prefer-online
 Back up settings, custom agents and hooks first. This example assumes all
 four hosts are installed. Keep only the flags for hosts you use. If you
 don't have the Codex runtime, use `npx -y @hxp-tools/godpowers@7.5.0`
-for the uninstall command. These examples restore 7.4.4.
+for the uninstall command. The example below rolls back from 7.5.0 to 7.4.4.
 
 ```bash
 node "$HOME/.codex/godpowers/bin/godpowers.js" --claude --codex --grok-build --antigravity --global --uninstall
