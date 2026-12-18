@@ -1,6 +1,6 @@
 {
   "name": "@hxp-tools/godpowers",
-  "version": "7.5.0",
+  "version": "7.5.1",
   "description": "Plan, build, review, and ship software with Claude Code and Codex, including in T3 Code.",
   "bin": {
     "godpowers": "./bin/godpowers.js"

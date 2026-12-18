@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.5.1] - 2026-12-18
+
+### Changed
+
+- The npm README now includes the illustrations from GitHub. It shows how
+  a request to export orders as a CSV file moves through planning, coding,
+  review and release. The CLI, hooks, skills and agents are unchanged
+  from 7.5.0.
+
 ## [7.5.0] - 2026-12-18
 
 ### Fixed

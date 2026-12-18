@@ -8,7 +8,7 @@
       "name": "godpowers",
       "source": "./",
       "description": "Plan, build, review, and ship software with Claude Code and Codex, including in T3 Code.",
-      "version": "7.5.0"
+      "version": "7.5.1"
     }
   ]
 }
