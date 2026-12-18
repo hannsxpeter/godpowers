@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 368" width="1520" height="736" role="img" aria-labelledby="title desc">
+  <title id="title">An example Godpowers workflow for an order export</title>
+  <desc id="desc">Ask for a CSV export. Plan the columns, test and build the exporter, get an independent review and check access to customer data. Release only when asked.</desc>
+  <rect width="760" height="368" fill="#0E1927"/>
+  <path fill="#F2EBDD" d="M0 0H760V80H80L54 102V80H0Z"/>
+  <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#0E1927" d="M31 30L43 40L31 50M50 51H65"/>
+    <path stroke="#69EDB8" d="M54 113V290"/>
+    <path stroke="#F2EBDD" stroke-dasharray="3 9" d="M54 292V319"/>
+    <g stroke="#69EDB8" fill="#0E1927">
+      <circle cx="54" cy="124" r="9"/>
+      <circle cx="54" cy="176" r="9"/>
+      <circle cx="54" cy="228" r="9"/>
+      <circle cx="54" cy="280" r="9"/>
+    </g>
+    <path stroke="#F2EBDD" d="M43 321H65V343H43Z"/>
+  </g>
+  <g font-family="monospace" font-size="27" fill="#69EDB8">
+    <text x="92" y="50" fill="#0E1927" font-weight="bold" textLength="535" lengthAdjust="spacingAndGlyphs">/god Add a CSV export for orders.</text>
+    <text x="92" y="133">/god-plan</text>
+    <text x="92" y="185">/god-build</text>
+    <text x="92" y="237">/god-review</text>
+    <text x="92" y="289">/god-harden</text>
+    <text x="92" y="341" fill="#F2EBDD">/god-ship</text>
+  </g>
+  <g font-family="sans-serif" font-size="27" fill="#F2EBDD">
+    <text x="318" y="133" textLength="325" lengthAdjust="spacingAndGlyphs">Choose the CSV columns</text>
+    <text x="318" y="185" textLength="349" lengthAdjust="spacingAndGlyphs">Test and build the exporter</text>
+    <text x="318" y="237" textLength="363" lengthAdjust="spacingAndGlyphs">Get an independent review</text>
+    <text x="318" y="289" textLength="394" lengthAdjust="spacingAndGlyphs">Check who can export orders</text>
+    <text x="318" y="341" textLength="303" lengthAdjust="spacingAndGlyphs">Release when you ask</text>
+  </g>
+</svg>
