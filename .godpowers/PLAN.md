@@ -10,4 +10,4 @@ Keep Grok Build context delivery working after an interrupted hook and process I
 
 ## Slices
 - [x] 1. (behavior) Change Grok turn locking and verify crash recovery and all four hooks.
-- [ ] 2. (behavior) Publish from the checked tag, update the Mac and verify the installed runtime.
+- [x] 2. (behavior) Publish from the checked tag, update the Mac and verify the installed runtime.
