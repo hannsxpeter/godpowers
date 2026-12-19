@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.7.1] - 2026-12-19
+
+### Changed
+
+- Consolidate the Council and linked-work guidance in the reference and
+  document the live Codex and Claude Code handoffs for review and audit.
+- Update package verification and rollback instructions, clarify when
+  recorded evidence goes stale, and archive the historical stack comparison.
+
 ## [7.7.0] - 2026-12-19
 
 ### Added

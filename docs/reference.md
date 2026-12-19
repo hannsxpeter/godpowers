@@ -110,12 +110,13 @@ depends on the provider session and its trust settings.
 ### Install from a tag
 
 To use a specific release before it reaches npm, clone its tag into a
-new directory. These commands install 7.7.0 for both hosts and check the
-result. The installer runs directly from source with Node.js 18 or later.
+new directory. The example installs the tagged version for both hosts and
+checks the result. The installer runs directly from source with Node.js 18
+or later.
 
 ```bash
-git clone --depth 1 --branch v7.7.0 https://github.com/hannsxpeter/godpowers.git godpowers-7.7.0
-cd godpowers-7.7.0
+git clone --depth 1 --branch v7.7.1 https://github.com/hannsxpeter/godpowers.git godpowers-7.7.1
+cd godpowers-7.7.1
 node bin/godpowers.js --version
 node bin/godpowers.js --claude --codex --global
 node bin/godpowers.js doctor

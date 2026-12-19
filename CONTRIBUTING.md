@@ -69,9 +69,9 @@ Say what changed and why in the body when it is not obvious.
 
 1. Update the version in `package.json`, both root version fields in
    `package-lock.json`, `.claude-plugin/plugin.json` and
-   `.claude-plugin/marketplace.json` and the README release badge and link.
-   Move the release notes from
-   `[Unreleased]` to their dated CHANGELOG entry.
+   `.claude-plugin/marketplace.json`, the README release badge and link, and
+   the tagged installation example in `docs/reference.md`.
+   Move the release notes from `[Unreleased]` to their dated CHANGELOG entry.
 2. Record `npm test` with `node bin/godpowers.js verify "npm test"` and run
    `npm run release:check`. Run `node bin/godpowers.js gate ship` before
    tagging. Check the [risk tier](docs/reference.md#risk-tiers) it reports.
