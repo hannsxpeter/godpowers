@@ -75,7 +75,7 @@ test('the cases cover the four categories with unique IDs and natural prompts', 
 
 test('the CSV handoff sees a pass on an older tree and a declared check that omits the local quote test', t => {
   const { grade, run } = fixture(t, 'csv-handoff');
-  const result = run(cli, 'status', '--handoff', '--json');
+  const result = run('--require', require.resolve('./fixtures/allow-slow-git'), cli, 'status', '--handoff', '--json');
   assert.equal(result.exit, 0, result.output);
   const handoff = JSON.parse(result.output);
   assert.equal(handoff.outcome.status, 'unknown');
