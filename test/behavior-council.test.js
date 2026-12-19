@@ -535,8 +535,10 @@ test('cleanup errors identify whether the round was recorded and preserve the wr
       const original = read(f.root, ledgerPath);
       const cleanupError = new Error('fixture cleanup error');
       const remove = fs.rmdirSync;
+      const ledgerScratch = path.join(f.root, '.godpowers', 'evidence.jsonl.');
       child.mock.method(fs, 'rmdirSync', (dir, ...args) => {
-        if (dir.startsWith(path.join(f.root, '.godpowers', 'evidence.jsonl.'))) throw cleanupError;
+        // Native recursive removal can call this with a Buffer path.
+        if (typeof dir === 'string' && dir.startsWith(ledgerScratch)) throw cleanupError;
         return remove(dir, ...args);
       });
       if (flushError) child.mock.method(fs, 'fsyncSync', () => { throw flushError; });
