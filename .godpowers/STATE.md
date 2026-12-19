@@ -1,7 +1,7 @@
 ---
 godpowers: 7
 project: godpowers
-stage: ship
+stage: done
 verify: npm test
 risk: lib/cli.js, lib/evidence.js, lib/gate.js, lib/install.js, lib/risk.js, lib/status.js
 fast: node scripts/check-text.js
@@ -14,6 +14,8 @@ updated: 2026-12-19
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
+- Released 7.7.0 from 5382189. The public npm archive matched a clean build of the tag byte for byte, passed signature and provenance verification, and installed in a fresh directory.
+- Updated the global CLI and all 14 existing local host profiles to 7.7.0. Verified eight commands, four agents, the Claude Code and Codex hooks, and the preserved local agent presets.
 - Merged PR #120 at 53b2a66 after the deep Council review, security audit and full CI. Its recorded verdicts remain in the evidence ledger.
 - Implemented project memory, linked requirements, impact analysis, durable handoffs, optional review and audit Councils, and package repeatability with eight commands and four agents.
 - The final deep code review and security audit each passed with three 10/10 readings. The accepted fixes include CRLF plan parsing, saved-base recovery, private failed-audit summaries, ledger write recovery and fixture-local test isolation.
@@ -26,7 +28,6 @@ Keep Godpowers a small, verified core: durable project state, checks bound to ex
 - Verified all four hooks again on the installed Mac runtime. The resumed session recovered after the lock owner died while another process had the recorded PID. Live commit dry runs covered both allow and deny, and Stop cleared after verification.
 
 ## Next
-- Verify the 7.7.0 release candidate, publish from its tag, confirm the registry artifact and update the existing local installs.
 - Recheck native startup and prompt context delivery when Grok Build changes its hook support.
 
 ## Risks
