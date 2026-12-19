@@ -7,7 +7,7 @@ const evidence = require('../lib/evidence');
 const gitTools = require('../lib/git');
 const gate = require('../lib/gate');
 const verdictTools = require('../lib/verdict');
-const { tempDir, write, git, v7Repo, run } = require('./helpers');
+const { agentRoles, agentFlags, BUILDER, REVIEWER, tempDir, write, git, v7Repo, run } = require('./helpers');
 
 const CHECK = 'node check.js';
 const CONTROL = /[\u0000-\u0008\u000a-\u001f\u007f-\u009f]/;
@@ -28,7 +28,7 @@ const verdict = async (root, extra = []) => {
   return result.out.trimEnd().split('\n');
 };
 const record = (root, kind, verdictWord, extra = []) => {
-  const binding = verdictWord === 'pass' && kind !== 'ship' ? ['--expect-tree', gitTools.treeFingerprint(root)] : [];
+  const binding = verdictWord === 'pass' && kind !== 'ship' ? ['--expect-tree', gitTools.treeFingerprint(root), ...agentFlags(kind)] : [];
   return run(['record', kind, `--${verdictWord}`, '--summary', 'x', ...binding, ...extra], { cwd: root });
 };
 const short = root => git(root, 'rev-parse', 'HEAD').slice(0, 7);
@@ -55,26 +55,27 @@ test('a normal-risk change: check, review rounds, reviewer, and dismissed findin
   assert.equal((await verdict(root))[2], 'Review: failed in round 1');
   await record(root, 'review', 'fail', ['--dismiss', 'perf: not hot', '--dismiss', 'docs: later']);
   assert.equal((await verdict(root))[2], 'Review: failed in round 2');
-  await record(root, 'review', 'pass', ['--reviewer', 'Codex gpt-6.1-sol']);
+  await record(root, 'review', 'pass');
   lines = await verdict(root);
   assert.match(lines[1], /^Check: passed, `node check\.js`, \d{4}-\d{2}-\d{2}$/);
-  assert.equal(lines[2], 'Review: passed after 3 rounds, reviewer Codex gpt-6.1-sol; 3 findings dismissed');
+  assert.equal(lines[2], `Review: passed after 3 rounds, reviewer ${REVIEWER}; builders ${BUILDER}; 3 findings dismissed`);
   git(root, 'add', '-A');
   git(root, 'commit', '-q', '-m', 'feature');
   assert.equal((await verdict(root))[0], `Godpowers verdict for ${short(root)} (risk: normal)`, 'committed, so no uncommitted changes');
-  assert.equal((await verdict(root))[2], 'Review: passed after 3 rounds, reviewer Codex gpt-6.1-sol; 3 findings dismissed', 'the records still match the same content');
+  assert.equal((await verdict(root))[2], `Review: passed after 3 rounds, reviewer ${REVIEWER}; builders ${BUILDER}; 3 findings dismissed`, 'the records still match the same content');
 });
 
-test('rounds count from the previous pass, and a missing reviewer is said so', async () => {
+// check-tests: allow renamed from rounds count from the previous pass, and a missing reviewer is said so
+test('rounds count from the previous pass', async () => {
   const root = releasedRepo();
   write(root, 'src/app.js', 'module.exports = 2;\n');
   await record(root, 'review', 'pass');
-  assert.equal((await verdict(root))[2], 'Review: passed after 1 round, reviewer not reported');
+  assert.equal((await verdict(root))[2], `Review: passed after 1 round, reviewer ${REVIEWER}; builders ${BUILDER}`);
   write(root, 'src/app.js', 'module.exports = 3;\n');
   assert.equal((await verdict(root))[2], 'Review: not recorded on this code', 'a code change makes the pass stale');
   await record(root, 'review', 'fail');
-  await record(root, 'review', 'pass', ['--reviewer', 'Claude']);
-  assert.equal((await verdict(root))[2], 'Review: passed after 2 rounds, reviewer Claude');
+  await record(root, 'review', 'pass');
+  assert.equal((await verdict(root))[2], `Review: passed after 2 rounds, reviewer ${REVIEWER}; builders ${BUILDER}`);
   const facts = verdictTools.compute(root);
   assert.equal(facts.review.rounds, 2);
   assert.equal(facts.review.dismissed, 0);
@@ -101,7 +102,7 @@ test('a high-risk change needs a security record', async () => {
   await record(root, 'harden', 'fail');
   assert.equal((await verdict(root))[3], 'Security: failed');
   await record(root, 'harden', 'pass');
-  assert.equal((await verdict(root))[3], 'Security: passed');
+  assert.equal((await verdict(root))[3], `Security: passed, reviewer ${REVIEWER}`);
   write(root, 'src/auth/login.js', 'module.exports = 2;\n');
   assert.equal((await verdict(root))[3], 'Security: not recorded on this code');
 });
@@ -113,7 +114,7 @@ test('records the tier does not require still show how they ended', async () => 
   await record(root, 'harden', 'pass');
   const lines = await verdict(root);
   assert.equal(lines[2], 'Review: failed in round 1');
-  assert.equal(lines[3], 'Security: passed');
+  assert.equal(lines[3], `Security: passed, reviewer ${REVIEWER}`);
 });
 
 test('open risks are counted by severity, and closed ones are not', async () => {
@@ -128,7 +129,7 @@ test('--json returns the same facts as fields', async () => {
   write(root, 'src/app.js', 'module.exports = 2;\n');
   await run(['verify', CHECK], { cwd: root });
   await record(root, 'review', 'fail', ['--dismiss', 'a: b']);
-  await record(root, 'review', 'pass', ['--reviewer', 'Claude']);
+  await record(root, 'review', 'pass');
   const result = await run(['verdict', '--json'], { cwd: root });
   assert.equal(result.code, 0);
   const json = JSON.parse(result.out);
@@ -138,8 +139,8 @@ test('--json returns the same facts as fields', async () => {
   assert.equal(json.risk.base.ref, 'v1.0.0');
   assert.deepEqual({ status: json.check.status, command: json.check.command }, { status: 'pass', command: CHECK });
   assert.match(json.check.time, /^\d{4}-\d{2}-\d{2}T/);
-  assert.deepEqual(json.review, { status: 'pass', required: true, rounds: 2, reviewer: 'Claude', dismissed: 1 });
-  assert.deepEqual(json.security, { status: 'none', required: false });
+  assert.deepEqual(json.review, { status: 'pass', required: true, rounds: 2, reviewer: REVIEWER, builders: [BUILDER], dismissed: 1 });
+  assert.deepEqual(json.security, { status: 'none', required: false, reviewer: null });
   assert.equal(json.openRisks.total, 0);
 });
 
@@ -189,7 +190,11 @@ test('ledger text is printed without control characters', async () => {
   let out = (await run(['verdict'], { cwd: root })).out;
   assert.doesNotMatch(out.replace(/\n/g, ''), CONTROL);
   assert.match(out, /Check: waived: no\[31m checksecond line\]0;x\n/);
-  assert.match(out, /Review: passed after 2 rounds, reviewer Evil\[2Jname; 3 findings dismissed\n/);
+  assert.match(out, /Review: not recorded on this code/);
+  evidence.attest(root, 'review', { ...agentRoles('review'), pass: true, expectTree: now.tree, summary: 's', dismissed: `one${esc}` });
+  out = (await run(['verdict'], { cwd: root })).out;
+  assert.doesNotMatch(out.replace(/\n/g, ''), CONTROL);
+  assert.ok(out.includes(`Review: passed after 2 rounds, reviewer ${REVIEWER}; builders ${BUILDER}; 3 findings dismissed\n`));
   evidence.append(root, { kind: 'verify', tree: now.tree, command: CHECK, cmd: evidence.commandIdentity(CHECK), ok: true, exit: 0, time: `2026-01-02${esc}T`, id: 'ev_x' });
   evidence.append(root, { kind: 'verify', tree: now.tree, command: CHECK, cmd: evidence.commandIdentity(CHECK), ok: true, exit: 0, id: 'ev_y' });
   out = (await run(['verdict'], { cwd: root })).out;
@@ -203,7 +208,7 @@ test('a documentation edit voids a review, as it does at the ship gate', async (
   const root = releasedRepo();
   write(root, 'src/app.js', 'module.exports = 2;\n');
   await record(root, 'review', 'pass');
-  assert.equal((await verdict(root))[2], 'Review: passed after 1 round, reviewer not reported');
+  assert.equal((await verdict(root))[2], `Review: passed after 1 round, reviewer ${REVIEWER}; builders ${BUILDER}`);
   write(root, 'README.md', 'edited after the review\n');
   assert.equal((await verdict(root))[2], 'Review: not recorded on this code');
 });
@@ -289,14 +294,14 @@ test('chain breaks from a merge are warnings and do not hide a pass', async () =
   const root = releasedRepo();
   write(root, 'src/app.js', 'module.exports = 2;\n');
   await record(root, 'review', 'fail');
-  await record(root, 'review', 'pass', ['--reviewer', 'Claude']);
+  await record(root, 'review', 'pass');
   const file = path.join(root, '.godpowers/evidence.jsonl');
   const [first, ...rest] = fs.readFileSync(file, 'utf8').trim().split('\n');
   fs.writeFileSync(file, `${rest.join('\n')}\n`);
   assert.ok(first);
   const lines = await verdict(root);
   assert.ok(lines.every(line => !line.startsWith('Ledger:')));
-  assert.equal(lines[2], 'Review: passed after 1 round, reviewer Claude');
+  assert.equal(lines[2], `Review: passed after 1 round, reviewer ${REVIEWER}; builders ${BUILDER}`);
   const json = JSON.parse((await run(['verdict', '--json'], { cwd: root })).out);
   assert.deepEqual(json.ledger, { errors: 0, warnings: 1 });
 });

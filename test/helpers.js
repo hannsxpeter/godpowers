@@ -116,4 +116,15 @@ async function run(argv, { cwd, stdin = '', isTTY = false, env = {} } = {}) {
   }
 }
 
-module.exports = { tempDir, isolateHookFiles, allowSlowGit, write, read, git, gitRepo, stateText, v7Repo, run };
+const REVIEWER = 'anthropic/claude-opus-5-5/xhigh';
+const BUILDER = 'openai/gpt-6.2-sol/high';
+
+function agentRoles(kind) {
+  return kind === 'review' ? { reviewer: REVIEWER, builders: [BUILDER] } : { reviewer: REVIEWER };
+}
+
+function agentFlags(kind) {
+  return kind === 'review' ? ['--reviewer', REVIEWER, '--builder', BUILDER] : ['--reviewer', REVIEWER];
+}
+
+module.exports = { REVIEWER, BUILDER, agentRoles, agentFlags, tempDir, isolateHookFiles, allowSlowGit, write, read, git, gitRepo, stateText, v7Repo, run };

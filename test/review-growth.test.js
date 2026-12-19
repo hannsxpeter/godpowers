@@ -6,7 +6,7 @@ const path = require('path');
 const evidence = require('../lib/evidence');
 const gitTools = require('../lib/git');
 const reviewTools = require('../lib/reviews');
-const { tempDir, write, git, gitRepo, v7Repo, run } = require('./helpers');
+const { agentFlags, tempDir, write, git, gitRepo, v7Repo, run } = require('./helpers');
 
 const CONTROL = /[\u0000-\u0008\u000a-\u001f\u007f-\u009f]/;
 const lines = (count, tag = 'line') => Array.from({ length: count }, (_, i) => `${tag} ${i}\n`).join('');
@@ -21,7 +21,7 @@ function releasedRepo() {
   return root;
 }
 const review = (root, verdict, extra = []) => {
-  const binding = verdict === 'pass' ? ['--expect-tree', gitTools.treeFingerprint(root)] : [];
+  const binding = verdict === 'pass' ? ['--expect-tree', gitTools.treeFingerprint(root), ...agentFlags('review')] : [];
   return run(['record', 'review', `--${verdict}`, '--summary', 'round', ...binding, ...extra], { cwd: root });
 };
 
@@ -67,7 +67,7 @@ test('--base overrides the default, and no base or a bad repository stores diff 
 test('only review records carry a diff', async () => {
   const root = releasedRepo();
   write(root, 'a.js', lines(4));
-  await run(['record', 'harden', '--pass', '--summary', 'ok', '--expect-tree', gitTools.treeFingerprint(root)], { cwd: root });
+  await run(['record', 'harden', '--pass', '--summary', 'ok', '--expect-tree', gitTools.treeFingerprint(root), ...agentFlags('harden')], { cwd: root });
   assert.equal(Object.prototype.hasOwnProperty.call(records(root)[0], 'diff'), false);
 });
 

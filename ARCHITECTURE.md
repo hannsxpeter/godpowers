@@ -16,15 +16,15 @@ The CLI and the hooks check that it was done.
    (`lib/budget.js`).
 4. **Use what the host provides.** Subagents, memory, planning, scheduling, and
    usage tracking belong to Claude Code and Codex, so Godpowers does not
-   reimplement them. Skills say what a step needs, such as a review from a fresh
-   context, and leave the choice of subagent and how to run it to the agent
-   using the skill. That agent names and passes each subagent's model and
+   reimplement them. Skills name a default specialist. The lead checks host
+   presets and can give the same brief to a compliant alternative in a fresh
+   session. The lead names and passes each subagent's model and
    effort explicitly, sized to the subtask, instead of letting it inherit the
    session's.
 5. **Process only where it pays.** `/god` gives a feature a build and an
    independent review, writes a plan only when the request does not already
-   list its requirements, adds a security pass only when the change touches a
-   trust boundary, ships only when the user asks, and records the project check
+   list its requirements, adds a security pass at high risk or on request,
+   ships only when the user asks, and records the project check
    once per build. In the first A/B run
    (`docs/ab-eval.md`), running every stage matched plain Codex on correctness
    at about 4x the cost.
@@ -122,11 +122,14 @@ has a `code` field, from a development build, is valid and the field is
 ignored). Attestations carry `head` (the HEAD commit, or null
 outside git). A review record may also carry `dismissed`: up to 20 findings of
 300 characters each, redacted, that the author chose not to fix. Review and
-harden records may carry `reviewer` (redacted, at most 100 characters), and a
+harden passes carry `roleVersion: 1` and a `reviewer` identity. A review also
+records a nonempty `builders` array of distinct identities. The CLI checks
+the reported provider, model and effort on write and again in `statusFor`.
+An older or malformed pass cannot satisfy a gate or revive an earlier pass.
+The reports stay readable as history. A
 review record carries `diff` (`{ base, files, added, removed }` against the
 base, or null without one), which `reviews` uses for the growth warning. The
-fingerprint version stays 1, so 7.0 records keep matching on `tree`, apart
-from the verify records described below. File names with a newline or other
+fingerprint version stays 1. File names with a newline or other
 control character are fingerprinted like any other (hashed one at a time,
 since `--stdin-paths` reads one name per line).
 
@@ -221,8 +224,9 @@ authority and never affect the gates.
 
 The handoff outcome is advisory. Saved constraints can explain a stop.
 Positive outcomes require a current declared check and a clean comparison
-with HEAD. `complete` describes a task whose saved stage is done. The ship
-gate independently checks the release requirements.
+with HEAD. At `done` and `ship`, handoff checks for missing passes against
+the explicit base or release tag. Both handoff and the independent ship
+gate treat a missing base as high risk.
 
 The command (for `fast`, the `/bin/sh -c` script with its argument list) runs in its own process group. A timeout, or a signal to the CLI,
 ends the whole group; on Windows the tree is ended with `taskkill`. The CLI
@@ -311,7 +315,8 @@ POSIX shell commands escape path metacharacters.
 agents. Claude Code, Codex and OpenCode get skill directories. The other
 hosts get flat files. Only the Codex installer includes each skill's
 `agents/openai.yaml`. It omits Claude Code's
-`argument-hint` from the active skill and writes agents as TOML.
+`argument-hint` from the active skill and writes agents as TOML. Only the
+executor gets `workspace-write`. The three other roles get `read-only`.
 
 OpenCode uses the global XDG config directory or a project `.opencode/`.
 It gets native Markdown subagents and no hooks. The installer checks

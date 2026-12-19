@@ -121,3 +121,29 @@ Scope: Imported Claude hooks with a matching Grok event and session on systems w
 Observation: A process ID can be reused while a 7.5.3 lock still names its former owner. A timeout also cannot distinguish a dead process from a paused one.
 Decision: Hold a private pipe reader for the duration of the lock. Recover only when a nonblocking probe proves that the reader has gone. Give the new protocol its own marker key.
 Scope: Grok Build turn markers on POSIX hosts. Preserve the native Claude Code and Codex markers and all Stop baselines.
+
+## 2026-12-18: Require declared identities on new review and security passes
+Context: The tree fingerprint alone could not tell a lead whether the reviewer had built the same change.
+Decision: Require one declaration per distinct builder and an independent reviewer for a passing review. Require the auditor's identity on a passing audit. Preserve older records as history and require fresh evidence to count a pass. Hosts verify identity and permissions at dispatch.
+Why: A caller can report a false identity or omit a builder. The CLI checks the declarations it receives and binds each pass to the reviewed content.
+Scope: Godpowers roles, installer defaults and project evidence. Leave personal model and routing preferences to the host.
+
+## 2026-12-18: Recheck a security fix before completion
+Context: A security fix invalidates the original review. A saved done stage could still imply completion.
+Decision: Use one comparison base and risk policy for handoff, verdict and shipping. Send a fix back to its builder, run the project check, obtain independent review and repeat the audit.
+Why: The live four-role trial blocked a stale pass and accepted fresh evidence on the corrected code.
+
+## 2026-12-18: Budget for identity validation and handoff checks
+Context: The candidate unpacks to 351056 bytes. Most new bytes come from validating participant declarations and checking the current risk tier.
+Decision: Set the unpacked package budget to 344 KiB, leaving 1200 bytes of headroom. Keep all file, prompt, dependency and coverage checks.
+Why: The previous three package updates set a narrow margin over measured size. Preserve validation and usage guidance in the shipped CLI.
+
+## 2026-12-18: Check the installed CLI before recording a pass
+Context: The published CLI can ignore a new flag. A read-only review host can also block test or audit commands.
+Decision: Check the recording CLI's help for --builder. Stop if the command is too old. The lead supplies original check output for the same tree when the host blocks a check. Include the CLI parser among the high-risk paths.
+Why: Reviewers must name verification gaps and retain read-only permissions. These changes bring the measured package to 351652 bytes inside the 344 KiB limit.
+
+## 2026-12-18: Use eligible reviews for round counts
+Context: A legacy or malformed pass could clear the warning after three unsuccessful reviews even when the ship gate rejected the record.
+Decision: Count rounds only from a pass with eligible participant declarations. Preserve the original ledger and historical statistics. Refuse known routing services as providers and compare model names without separator differences.
+Why: The host can inspect the selected provider and model, including the auditor's independence. The CLI can check only the supplied declarations. The final package is 351860 bytes under the 344 KiB budget.

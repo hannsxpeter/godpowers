@@ -9,6 +9,62 @@ npm run eval:behavior
 node --test test/behavior-*.test.js
 ```
 
+## Four-role trial
+
+Run `node --test test/behavior-agents.test.js` to exercise the installed
+Claude Code and Codex CLIs together. This test scripts the workers' inputs
+and outputs. It uses a temporary profile and a Git fixture. It checks role
+discovery in the installed files, verifies the code, rejects stale evidence,
+and compares the handoff with the ship gate after a security fix.
+It runs offline as part of `npm test`.
+
+To test the agents themselves, use four fresh contexts on signed-in plans.
+Keep this separate from the paired comparison below, which deliberately
+isolates one model. Use an empty disposable Git project with no remote,
+no dependencies and only invented profile data. Run the CLI from the
+checkout under test. Install its roles in disposable profiles or give the
+host the same role instructions directly. Check the selected provider,
+model, effort and permissions at dispatch. Keep the original logs private.
+
+1. Initialize the fixture with `--verify "node --test"`. Commit the initial
+   contract and note the commit as the comparison base. Ask `god-planner`
+   to plan a CommonJS `publicProfile` function in `src/security/profile.js`.
+   Given a valid profile with a string name and private fields, it returns
+   a fresh object with only the unchanged name. Save the plan.
+2. Give the plan and `test/profile.test.js` to `god-executor`. Inspect the
+   failing and passing tests. The lead runs `verify "node --test"`.
+3. Capture the fingerprint before sending the diff, requirements and checks
+   to `god-reviewer` on a different provider. Check the verdict and record
+   the [actual identities](reference.md#recording-a-review).
+4. Capture the fingerprint again. Ask `god-security-auditor` to evaluate a
+   new input contract. The renderer now accepts unvalidated JSON. A nested
+   object in `name` must never leave the adapter. Require a generic
+   `TypeError` on non-string names. Confirm any finding locally.
+5. Send the finding, updated contract and review feedback back to the
+   executor. Check the new regression fails before the fix and passes
+   afterwards. Verify the changed code. Confirm the original review cannot
+   satisfy the gate. Repeat review and audit separately on the new tree.
+6. Save the state as done and commit the fixture locally. Confirm
+   `status --handoff` reports complete and `gate ship` passes on the same
+   base. Do not publish or deploy. Remove the disposable profiles and fixture.
+
+### Live result on December 18, 2026
+
+The lead passed the installed role instructions and each handoff to fresh
+sessions on signed-in plans. Claude Sonnet 5.5 planned the change. GPT-6.2
+Sol implemented it and handled the correction. Separate Claude Opus 5.5
+sessions reviewed and audited each version.
+
+| Step | Observed result |
+| --- | --- |
+| First build and independent review | Five tests passed. The reviewer suggested tests for inherited fields, reused results and exact Unicode. |
+| First audit under the new input contract | The auditor reproduced a private field in the output. The high-risk gate blocked shipping. |
+| Correction | Six new cases failed before the fix. All 16 tests passed afterward. The CLI rejected the original review fingerprint and the gate still blocked shipping. |
+| Fresh review and audit | Both passed on the corrected fingerprint. The committed fixture had a complete handoff and a passing ship gate. |
+
+This was one supervised trial. It exercised the four roles with explicit
+dispatch. Automatic host selection and publication were outside the trial.
+
 ## Run a live comparison
 
 Use a trusted checkout with Node 18 or later, Git, tar and a Codex CLI

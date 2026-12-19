@@ -300,19 +300,20 @@ godpowers init [--verify "<cmd>"] [--goal "<text>"] [--no-agents-md]
 godpowers migrate [--dry-run]           6.x layout to 7.x; archives, backs up instruction files
 godpowers clean [--dry-run]             remove 6.x blocks from AGENTS.md, CLAUDE.md, rule files
 godpowers status [--json]               stage, evidence freshness, risks, saved next step
-godpowers status --handoff [--json]     saved context, branch, local changes and current evidence
+godpowers status --handoff [--base <ref>] [--json]   saved context, branch, local changes and current evidence
 godpowers verify "<cmd>" [--claim "<text>"]   run a check and record it
 godpowers verify "<cmd>" --force        run even if it already passed on this code
 godpowers fast --expect "<template>" [files...]    run a matching fast check
 godpowers fast --hook --expect "<template>"        check an edited file
 godpowers verify --waive "<reason>"     record that no automated check covers this code
 godpowers fingerprint [--json]          capture the worktree before reviewing
-godpowers record review|harden --pass --expect-tree <hash> --summary "<text>"
+godpowers record review --pass --expect-tree <hash> --builder <identity> --reviewer <identity> --summary "<text>"
+godpowers record harden --pass --expect-tree <hash> --reviewer <identity> --summary "<text>"
 godpowers record review|harden|ship --fail --summary "<text>"
 godpowers record ship --pass --summary "<text>"
 godpowers record review ... --dismiss "<finding>: <reason>"   (repeatable)
 godpowers record review ... --correction "<scope>: <observation>"   (repeatable)
-godpowers record review|harden ... --reviewer "<name>"   who reviewed
+godpowers record review ... --builder <identity>   repeat for each distinct builder
 godpowers record review ... --base <ref>   store the change size for the growth warning
 godpowers reviews [--json]              review rounds since the last pass
 godpowers reviews --corrections [--json]   repeated observations across reviews
@@ -377,6 +378,27 @@ has no such interface: a `fast` command with `{files}` exits 2 with "`{files}`
 is not supported on Windows; declare a command without it" (the hook fails
 open).
 
+### Working with specialists
+
+The lead chooses a host and checks its model, effort and permissions against
+local rules before starting each worker. If a preset cannot meet those rules,
+use a compliant fresh session with the same brief. Only the executor writes
+code. The lead maintains project state, checks the results and records them.
+
+| Skill | Default role | Hand back to the lead |
+| --- | --- | --- |
+| `/god-plan` | `god-planner` | Requirements, checks, proposed slices and decisions |
+| `/god-build` | `god-executor` | One slice, its tests, failures and fixes |
+| `/god-review` | `god-reviewer` | Independent findings and verdict on the supplied change |
+| `/god-harden` | `god-security-auditor` | Security checks, findings, coverage gaps and verdict |
+
+Use the same base commit for risk, review, handoff, verdict and shipping.
+If the paths miss a trust boundary, add a matching `risk:` glob in STATE.md
+and check the tier again. Shipping alone does not trigger an audit. High
+risk or an explicit audit request does. Send any security fix back to its
+builder with a regression test. Verify the changed code, get a new independent
+review, then audit it again before marking the task done.
+
 ### Recording a review
 
 In 7.5, capture the project fingerprint **before** giving the change to
@@ -392,35 +414,63 @@ Include the printed hash in the review request. After a pass, replace
 `<saved-hash>` with that same value, even if you are in another shell.
 
 ```sh
-godpowers record review --pass --expect-tree "<saved-hash>" --summary "CSV quoting reviewed"
+godpowers record review --pass --expect-tree "<saved-hash>" \
+  --builder openai/gpt-6.2-sol/high --reviewer anthropic/claude-opus-5-5/xhigh \
+  --summary "CSV quoting reviewed"
 ```
 
-For a security audit, capture the fingerprint before the audit and use
-`record harden --pass --expect-tree "<saved-hash>"` with its summary.
+Use the actual identities from the host. Each identity has the form
+`provider/model/effort` and fits in 100 characters. Use a provider name
+starting with a letter, up to 32 letters, digits, dots or hyphens. Model IDs
+start with a letter or digit and may also include dots, hyphens or underscores.
+Use ASCII and one of `low`, `medium`, `high` or `xhigh` for effort.
+Repeat `--builder` for every distinct identity that wrote the change,
+including the lead when applicable, up to 16. A reviewer must differ in
+both provider and model from every builder. Comparisons ignore case and
+normalize common provider aliases such as Codex and OpenAI. Dots, hyphens
+and underscores do not distinguish model names. Report the model maker
+when a service such as Bedrock, Vertex or Azure routes the request.
+If the identity is unknown, report the gap.
+
+For an audit, capture a separate fingerprint before dispatch. The lead
+checks auditor independence against the builders in the host before starting
+the session. The CLI checks the auditor's declared identity format. It can
+also record a standalone audit when there is no builder list to compare.
+
+```sh
+godpowers record harden --pass --expect-tree "<audit-hash>" \
+  --reviewer anthropic/claude-opus-5-5/xhigh --summary "Checked profile projection"
+```
+
 If you lost the value or the files changed, start a new review or audit.
 Taking a fresh fingerprint just to retry would
 lose the connection with what the reviewer saw. A commit ID alone cannot
 detect an edit in a working file.
 
-Upgrade installed copies and scripts together. All new passes require
-this check, even for unnamed reviewers. Existing records remain readable.
-Omit `--expect-tree` for failures and ship records. Reviewers still attest
-to their work, and the CLI cannot establish who inspected the snapshot.
+Upgrade installed copies and scripts together. Previous review and audit
+passes stay visible in history. Get a fresh round to meet the new identity
+requirements. Omit `--expect-tree` for failures and ship records. The CLI
+checks declarations for consistency. It cannot authenticate a host session
+or discover an omitted builder.
 
-`reviews` lists the review rounds since the last passing one, with the commit
-each saw and the findings dismissed. After three failed rounds it says to stop
+`reviews` lists the review rounds since the last eligible pass, with the commit
+each saw and the findings dismissed. A pass without valid participant identities
+remains in the ledger and historical statistics. It cannot reset the failure
+count or contribute a round to the verdict. After three failed rounds it says to stop
 and rethink the approach. Record a finding you chose not to fix with
 `record review --fail --summary "<text>" --dismiss "<finding>: <reason>"`, so
 the next reviewer is not asked about it again.
 
-`record review|harden --reviewer "<name>"` stores who judged, never guessed,
-and `reviews` shows it. `record review --base <ref>` also stores the size of
-the change; `reviews` and `record review` warn when it grew by more than 25%
+`reviews` shows the reported reviewer and builders. Failed reviews and
+audits can keep a free-form reviewer label. `record review --base <ref>`
+also stores the size of the change. `reviews` and `record review` warn when it grew by more than 25%
 (and at least 20 lines) during review.
 
-`verdict` prints the check, review rounds and reviewer, security record, and
-open risks for the current code, to paste unedited into a PR description or
-release notes. It judges evidence like the ship gate, claims no pass while the
+`verdict` prints the check, review rounds, builders, reviewer, security
+result, auditor and open risks for the current code. Its JSON output includes
+`review.builders`, `review.reviewer` and `security.reviewer`. Paste the
+verdict unedited into a PR description or release notes. It judges evidence
+like the ship gate, claims no pass while the
 ledger has integrity errors, and exits 0 whatever the evidence says (a bad `--base` exits 2).
 
 `stats` reports from the ledger: check runs with passes, failures, and median
@@ -508,10 +558,13 @@ from the notes (`recorded`) or from project evidence (`derived`). A current
 failed check or review, the review limit or an open critical risk can
 override a positive note. A damaged ledger leaves the evidence unknown.
 
-`ready` means the saved task can be picked up. At stage `done`, the same
-evidence supports `complete`. Both require a current passing declared
+`ready` means the saved task can be picked up. At stage `done`, the
+handoff can report `complete`. Both require a current passing declared
 check, an enabled gate, a ledger without integrity errors, unchanged code
 relative to HEAD and a matching state file without a stale-note warning.
+At stages `done` and `ship`, a missing required review or audit blocks a
+positive outcome. Use `status --handoff --base <ref>` for a specific
+comparison. The default is the release base. Without a base the tier is high.
 A chain break after merging ledgers is advisory. A recorded blocker
 or pending decision can still appear while work is uncommitted or
 the previous commit is unavailable in a shallow clone.

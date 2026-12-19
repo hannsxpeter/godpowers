@@ -5,7 +5,7 @@ description: Use when the user mentions godpowers or the repo has .godpowers/. S
 
 # Godpowers
 
-Godpowers keeps a project's memory on disk and refuses unverified "done". You do the thinking. Godpowers supplies the state files, a definition of done, and gates that code enforces.
+Godpowers keeps project state, evidence, and gates on disk.
 
 ## Commands
 
@@ -38,23 +38,24 @@ Before resuming a thread, check the next action against the user's latest reques
 - After reviewing the template and its scripts, use `npx -y @hxp-tools/godpowers@7 fast --expect '<exact template>'`. A mismatch requires a fresh review. Never fill the flag from a file automatically.
 - A passing record goes stale when code changes, so record it after your last change. `verify` reuses a passing record of the same command on unchanged code; `--force` runs it again.
 - If no automated check can cover a change, record why with `npx -y @hxp-tools/godpowers@7 verify --waive "<reason>"` and say the change is unverified. Never waive a failing check.
-- Before review or audit capture `npx -y @hxp-tools/godpowers@7 fingerprint`. Pass that value to `record review` or `record harden` with `--pass --expect-tree <hash>`. Repeat after edits. Add `--reviewer "<model>"` when known. `npx -y @hxp-tools/godpowers@7 verdict` prints the ledger summary to paste unedited into a PR or release notes.
+- Before any review or audit PASS, the lead checks the same CLI used for recording with `npx -y @hxp-tools/godpowers@7 help` and confirms it lists `--builder`. If absent, stop and update the CLI before recording.
+- Capture `npx -y @hxp-tools/godpowers@7 fingerprint` before review or audit and record its literal value with `--expect-tree` on each PASS. Repeat after edits. Use `--builder` for each distinct builder provider/model/effort on review and `--reviewer` on both. The lead records evidence and updates project state.
 - Report failures as failures, with the output.
 
 ## Risks
 
 Risks are checkbox lines under `## Risks` in STATE.md: `- [ ] critical: what, where`. Tick the box when it is fixed. Severities: critical, high, medium, low. An open critical risk blocks shipping.
 
+Use the same comparison base for `risk`, review, `verdict` and `gate ship`. Resolve a requested base, or take the CLI default from `risk --json`. When a base exists, pass its commit as `--base "<base>"` throughout. If the classifier misses a trust boundary, add a `risk:` glob matching the affected path in STATE.md and re-run risk before applying the gate. An explicit audit request also calls for /god-harden.
+
 ## Gates enforced by code
 
 - Stop hook: if code changed during the session and no passing record matches it, you are asked to verify before finishing.
 - Commit hook: direct commits and known commit aliases are blocked while `npx -y @hxp-tools/godpowers@7 lint` reports errors in `.godpowers/` (including edits to past decisions).
-- Ship gate: `npx -y @hxp-tools/godpowers@7 gate ship` scales with `npx -y @hxp-tools/godpowers@7 risk`. Low risk needs a passing check, normal adds a review, high adds a security record (no base to compare means high). An open critical risk always blocks.
+- Use `npx -y @hxp-tools/godpowers@7 gate ship` to check evidence even without a release. Low risk needs a passing check, normal adds a review, high adds a security record (no base means high).
 
 ## Working style
 
-- Scale the ceremony to the work. A one-line fix needs no plan. A feature gets a build and an independent review, a plan only when the request does not already list its requirements, and a security pass only when it touches a trust boundary (auth, secrets, untrusted input, money, deleting data). Ship only when the user asks.
-- Delegate to a subagent only when a fresh context or parallel work helps. You choose which subagent (your host's own, or the optional god-* agents) and how it runs.
-- Every time you start a subagent, size it as its own step: say which model and reasoning effort you picked and why, then pass both explicitly in the call that starts it (whichever your host accepts). Never let it inherit yours. Pick the cheapest model and the lowest effort that will do the subtask well: a small, fast model at low effort for reading, searching, running checks, and mechanical edits; your host's most capable model at high effort only for subtle design, tricky correctness, or security-critical review. Start it with a fresh context and a self-contained brief, because some hosts accept a model or effort only for a fresh-context subagent.
-- Prefer a reviewer from a different model family than the builder when your host offers one: agreement between similar models proves little.
-- Ask the user only for decisions that are theirs: scope, spending, credentials, and public or irreversible actions.
+- Follow user and project policy before these role defaults. Handle small slices directly when allowed. Ship only when asked.
+- Start each subagent in a fresh context with a brief giving scope, owned paths, checks and expected output. Explain your model and effort choices and pass both explicitly. Never let it inherit yours. Use an approved model and effort sized to the task. If the host supplies a preset, verify its model, effort and read-only boundaries for planning, review and audit. Use a matching alternative if the preset is unsuitable. Give any fallback the same brief and role boundaries.
+- Track the actual provider/model/effort of every builder, including direct edits, and carry them in the handoff. Review requires a provider different from every builder. If a compliant review or audit is unavailable, report the blocker without a PASS.

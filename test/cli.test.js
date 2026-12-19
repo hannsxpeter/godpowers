@@ -7,7 +7,7 @@ const { spawn, spawnSync } = require('child_process');
 const cli = require('../lib/cli');
 const evidence = require('../lib/evidence');
 const gitTools = require('../lib/git');
-const { tempDir, write, git, run, stateText, v7Repo, isolateHookFiles } = require('./helpers');
+const { agentFlags, tempDir, write, git, run, stateText, v7Repo, isolateHookFiles } = require('./helpers');
 
 const BIN = path.join(__dirname, '..', 'bin', 'godpowers.js');
 const VERSION = require('../package.json').version;
@@ -209,6 +209,18 @@ test('global install and uninstall require an absolute home directory', async t 
   }
 });
 
+test('status accepts --base only with --handoff', async t => {
+  const root = v7Repo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const ref of ['missing-ref', 'HEAD']) {
+    const refused = await run(['status', '--base', ref], { cwd: root });
+    assert.deepEqual(refused, { code: 2, out: '', err: 'godpowers: status --base requires --handoff\n' });
+  }
+  const handoff = await run(['status', '--handoff', '--base', 'HEAD'], { cwd: root });
+  assert.equal(handoff.code, 0, handoff.err);
+  assert.match(handoff.out, /^Handoff for demo/);
+});
+
 test('init, status, lint, and doctor on a new project', async () => {
   const root = tempDir();
   write(root, 'package.json', '{"scripts":{"test":"node -e 0"}}');
@@ -355,8 +367,8 @@ test('verify, record, and gates through the CLI', async () => {
   assert.match(ship.out, /Ship gate: BLOCKED/);
   await run(['verify', 'node -e "process.exit(0)"'], { cwd: root });
   const tree = gitTools.treeFingerprint(root);
-  assert.match((await run(['record', 'review', '--pass', '--summary', 'clean', '--expect-tree', tree], { cwd: root })).out, /Recorded review pass/);
-  assert.equal(JSON.parse((await run(['record', 'harden', '--pass', '--summary', 'ok', '--expect-tree', tree, '--json'], { cwd: root })).out).verdict, 'pass');
+  assert.match((await run(['record', 'review', '--pass', '--summary', 'clean', '--expect-tree', tree, ...agentFlags('review')], { cwd: root })).out, /Recorded review pass/);
+  assert.equal(JSON.parse((await run(['record', 'harden', '--pass', '--summary', 'ok', '--expect-tree', tree, ...agentFlags('harden'), '--json'], { cwd: root })).out).verdict, 'pass');
   ship = await run(['gate'], { cwd: root });
   assert.equal(ship.code, 0);
   assert.match(ship.out, /Ship gate: PASS/);
@@ -437,14 +449,14 @@ test('capture in one CLI process and pass the printed fingerprint literally in a
       assert.equal(refused.status, 2, refused.error || refused.stdout);
       assert.match(refused.stderr, /rerun the review or audit before recording a pass/);
     }
-    const accepted = invoke(...args, '--expect-tree', printed);
+    const accepted = invoke(...args, '--expect-tree', printed, ...agentFlags(kind));
     assert.equal(accepted.status, 0, accepted.error || accepted.stderr);
     const { tree, verdict } = JSON.parse(accepted.stdout);
     assert.deepEqual({ tree, verdict }, { tree: printed, verdict: 'pass' });
   }
 
   write(root, 'src/app.js', 'edited after review');
-  const stale = invoke('record', 'review', '--pass', '--summary', 'clean', '--expect-tree', printed);
+  const stale = invoke('record', 'review', '--pass', '--summary', 'clean', '--expect-tree', printed, ...agentFlags('review'));
   assert.equal(stale.status, 2, stale.error || stale.stdout);
   assert.match(stale.stderr, /worktree changed since/);
   const { records } = evidence.readAll(root);
@@ -655,9 +667,9 @@ test('record review reports rounds, dismissals, and the three-round warning', as
   assert.match((await run(['status'], { cwd: root })).out, /Rounds:  3 failed review round\(s\) since the last pass\n3 failed review rounds/);
   assert.equal(JSON.parse((await run(['status', '--json'], { cwd: root })).out).failedReviewRounds, 3);
   const tree = gitTools.treeFingerprint(root);
-  assert.match((await run(['record', 'review', '--pass', '--summary', 'clean', '--expect-tree', tree], { cwd: root })).out, /Review round 4 since the last pass\.\n?$/);
+  assert.match((await run(['record', 'review', '--pass', '--summary', 'clean', '--expect-tree', tree, ...agentFlags('review')], { cwd: root })).out, /Review round 4 since the last pass\.\n?$/);
   const after = await run(['reviews'], { cwd: root });
-  assert.match(after.out, /Last passing review: \w{7} at \S+: clean\nNo review rounds since the last pass\./);
+  assert.match(after.out, /Last passing review: \w{7} at \S+ by \S+: clean\n  builders: \S+\nNo review rounds since the last pass\./);
   assert.doesNotMatch((await run(['status'], { cwd: root })).out, /Rounds:/);
   const bad = await run(['record', 'harden', '--pass', '--summary', 'ok', '--expect-tree', tree, '--dismiss', 'a: b'], { cwd: root });
   assert.equal(bad.code, 2);

@@ -9,7 +9,7 @@ const prose = require('../lib/prose');
 const paths = require('../lib/paths');
 const evidence = require('../lib/evidence');
 const gitTools = require('../lib/git');
-const { tempDir, write, stateText, v7Repo } = require('./helpers');
+const { agentRoles, tempDir, write, stateText, v7Repo } = require('./helpers');
 
 const SRC = path.join(__dirname, '..');
 
@@ -61,7 +61,7 @@ test('status collects and formats state, evidence, risks, and lint', async () =>
 
 test('status shows a review only while the exact code is unchanged, documentation edits included', async () => {
   const root = v7Repo();
-  evidence.attest(root, 'review', { pass: true, summary: 'ok', expectTree: gitTools.treeFingerprint(root) });
+  evidence.attest(root, 'review', { ...agentRoles('review'), pass: true, summary: 'ok', expectTree: gitTools.treeFingerprint(root) });
   assert.match(status.formatStatus(status.collect(root)), /Review: {2}pass {3}Security: none/);
   write(root, 'README.md', 'edited');
   const info = status.collect(root);

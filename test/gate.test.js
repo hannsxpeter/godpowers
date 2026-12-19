@@ -6,7 +6,7 @@ const evidence = require('../lib/evidence');
 const gitTools = require('../lib/git');
 const fs = require('fs');
 const path = require('path');
-const { tempDir, write, git, gitRepo, stateText, v7Repo } = require('./helpers');
+const { agentRoles, tempDir, write, git, gitRepo, stateText, v7Repo } = require('./helpers');
 
 // The declared check passes unless CHECK_FAIL is set in the environment.
 const CHECK = 'node check.js';
@@ -27,7 +27,7 @@ async function runCheck(root, { fail = false } = {}) {
 }
 
 function passAttestation(root, kind, summary) {
-  return evidence.attest(root, kind, { pass: true, summary, expectTree: gitTools.treeFingerprint(root) });
+  return evidence.attest(root, kind, { ...agentRoles(kind), pass: true, summary, expectTree: gitTools.treeFingerprint(root) });
 }
 
 test('stop gate allows when nothing changed or the project is not godpowers 7', () => {
@@ -179,8 +179,8 @@ test('the ship gate fails outside git, whatever the ledger holds', async () => {
   };
   notRepo(gate.shipGate(root));
   await evidence.verify(root, CHECK);
-  evidence.append(root, { kind: 'review', tree: null, head: null, verdict: 'pass', summary: 'ok', diff: null });
-  evidence.append(root, { kind: 'harden', tree: null, head: null, verdict: 'pass', summary: 'ok' });
+  evidence.append(root, { kind: 'review', ...agentRoles('review'), tree: null, head: null, verdict: 'pass', summary: 'ok', diff: null });
+  evidence.append(root, { kind: 'harden', ...agentRoles('harden'), tree: null, head: null, verdict: 'pass', summary: 'ok' });
   const checks = notRepo(gate.shipGate(root));
   assert.equal(checks.review.ok, false);
   assert.equal(checks.harden.ok, false);

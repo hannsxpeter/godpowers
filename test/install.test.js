@@ -123,6 +123,10 @@ test('Codex install uses ~/.agents/skills, TOML agents, and hooks.json', () => {
   assert.equal(field('name'), 'god-reviewer');
   assert.match(field('description'), /independent fresh-context review/);
   assert.match(field('developer_instructions'), /You review a change you did not write/);
+  for (const name of AGENTS) {
+    const expected = name === 'god-executor' ? 'workspace-write' : 'read-only';
+    assert.match(read(base, `.codex/agents/${name}.toml`), new RegExp(`^sandbox_mode = "${expected}"$`, 'm'), name);
+  }
   assert.ok(read(base, '.codex/agents/god-executor.toml').includes('.codex/godpowers/bin/godpowers.js'));
   assert.ok(read(base, '.agents/skills/god/SKILL.md').includes('.codex/godpowers/bin/godpowers.js'));
   assert.equal(fs.readdirSync(path.join(base, '.codex/agents')).filter(f => f.endsWith('.md')).length, 0);
