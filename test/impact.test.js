@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const gitTools = require('../lib/git');
-const { gitRepo, tempDir, write } = require('./helpers');
+const { gitRepo, run, tempDir, v7Repo, write } = require('./helpers');
 
 function project(t, create = gitRepo) {
   const root = create();
@@ -53,6 +53,38 @@ test('impact traces direct and shared-decision links, and reconciles actual adde
   assert.match(formatted, /test\/app\.test\.js/);
 });
 
+test('handoff treats bracketed route paths and their anchors literally', async t => {
+  const root = project(t, v7Repo);
+  const route = 'app/[slug]/page.tsx';
+  const decoy = 'app/s/page.tsx';
+  write(root, route, 'route');
+  write(root, decoy, 'other route');
+  const hash = gitTools.snapshot(root).files[route];
+  const decision = { id: 'routes', scope: 'routing', disposition: 'accepted', reason: 'Use the slug segment', paths: { [route]: hash } };
+  write(root, '.godpowers/DECISIONS.md', [
+    '## 2026-12-19: Route by slug', '```godpowers-decision', JSON.stringify(decision), '```', ''
+  ].join('\n'));
+  write(root, '.godpowers/PLAN.md', [
+    '## Goal', 'Route by slug', '## Requirements', '- R1: Route by slug. Done when: The page resolves.',
+    '## Slices', '- [ ] 1. Add the route', '## Links', '```json', JSON.stringify({ R1: { files: [route] } }), '```', ''
+  ].join('\n'));
+
+  const handoff = await run(['status', '--handoff', '--base', 'HEAD', '--proposed-path', route, '--json', '--project', root]);
+  assert.equal(handoff.code, 0, handoff.err);
+  const { impact, memory } = JSON.parse(handoff.out);
+  const expected = {
+    path: route, change: 'proposed', hash, decisions: ['routes'], possible: [],
+    direct: [{ requirement: 'R1', via: ['files'], decisions: [], tests: [], docs: [] }]
+  };
+  assert.deepEqual(impact.proposed, [expected]);
+  assert.deepEqual(impact.actual.find(entry => entry.path === route), { ...expected, change: 'added' });
+  assert.deepEqual(impact.actual.find(entry => entry.path === decoy)?.direct, []);
+  assert.deepEqual(impact.diagnostics, []);
+  assert.deepEqual(memory.decisions.map(({ id, status, paths }) => ({ id, status, paths })), [
+    { id: 'routes', status: 'current', paths: { [route]: hash } }
+  ]);
+});
+
 test('impact keeps both sides of an ambiguous move and hides unsafe real names', t => {
   const impact = require('../lib/impact');
   const root = project(t);
@@ -98,7 +130,7 @@ test('impact distinguishes unknown and partial comparisons from an empty actual 
 test('proposed paths are bounded project literals and never follow directory links', t => {
   const impact = require('../lib/impact');
   const root = project(t, tempDir);
-  const invalid = ['/x', 'C:x', '..', 'x/../y', 'x//y', 'x/./y', 'x\\y', 'x\u202ey', 'x*', '.git/config', '', true, 'x'.repeat(513)];
+  const invalid = ['/x', 'C:x', '..', 'x/../y', 'x//y', 'x/./y', 'x\\y', 'x\u202ey', 'x*', 'x?', 'app/../[slug]', 'con.txt', '.git/config', '', true, 'x'.repeat(513)];
   for (const rel of invalid) assert.throws(() => impact.validateProposedPaths(root, [rel]), /--proposed-path/);
   assert.throws(() => impact.validateProposedPaths(root, Array(41).fill('src/f.js')), /40/);
   assert.deepEqual(impact.validateProposedPaths(root, ['new folder/file', 'new folder/file', '-leading']), ['new folder/file', '-leading']);

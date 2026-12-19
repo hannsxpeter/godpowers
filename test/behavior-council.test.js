@@ -26,8 +26,8 @@ function setup(t, options = {}) {
     findings: [], requests: {}
   };
   const save = () => write(root, statePath, `${stateText}\n## Handoff\n\n\`\`\`json\n${JSON.stringify(handoff)}\n\`\`\`\n`);
-  const cli = (args, value) => {
-    const result = spawnSync(process.execPath, [bin, ...args], {
+  const cli = (args, value, nodeArgs = []) => {
+    const result = spawnSync(process.execPath, [...nodeArgs, bin, ...args], {
       cwd: root, input: value === undefined ? undefined : JSON.stringify(value), encoding: 'utf8', timeout: 15000,
       env: { ...process.env, GODPOWERS_HOME: path.join(root, '.git', 'test-home') }
     });
@@ -66,7 +66,7 @@ function setup(t, options = {}) {
     ...(round.verdict === 'pass' ? ['--expect-tree', round.tree] : []),
     ...(round.stage === 'review' ? ['--builder', BUILDER] : []), '--round-stdin', '--json'
   ];
-  return { root, base, handoff, save, cli, okay, verify, gate, completion, open, recordArgs };
+  return { root, base, handoff, save, cli, okay, verify, gate, completion, open, recordArgs, retire: () => write(root, statePath, stateText) };
 }
 
 function fail(round, finding, perspective, detail = {}) {
@@ -158,22 +158,72 @@ test('audit dissent blocks ship and a correction requires fresh check, review an
   const beforeReview = f.open('harden', 'council', 'audit-early', check);
   assert.equal(f.cli(f.recordArgs(beforeReview), beforeReview).status, 2);
   const review = f.okay(f.recordArgs(firstReview), firstReview);
-  const audit = f.open('harden', 'council', 'audit-a', check, review);
-  fail(audit, 'disclosure', 2);
+  const audit = f.open('harden', 'deep', 'audit-a', check, review);
+  const prose = {
+    location: 'src/juniper-staff-rota.js:12',
+    evidence: 'The Juniper Annex desk rota contains a transfer note.',
+    consequence: 'The transfer note would reveal the coordinators schedule.',
+    scope: 'Observed the Juniper Annex staffing workflow.',
+    gap: 'The evening staff rotation was outside the assessment.',
+    testPath: 'test/juniper-staff-transfer.js',
+    disposition: 'Confirmed the staff transfer holds in the private schedule.',
+    followup: 'Discussed the transfer with the Juniper Annex coordinator.',
+    summary: 'Staff transfer audit for the Juniper Annex appointments.'
+  };
+  fail(audit, 'disclosure', 2, {
+    location: prose.location, evidence: prose.evidence, consequence: prose.consequence, tests: [prose.testPath]
+  });
+  audit.assessments[1].scope = [prose.scope];
+  audit.assessments[1].gaps = [prose.gap];
+  audit.dispositions[0].evidence = prose.disposition;
+  audit.followup = audit.assessments.map(({ perspective, verdict }) => ({
+    perspective, id: 'disclosure', verdict, evidence: prose.followup
+  }));
   const falsePass = { ...audit, verdict: 'pass' };
   assert.equal(f.cli(f.recordArgs(falsePass), falsePass).status, 2);
   const falseResolution = { ...falsePass, dispositions: [{ ...audit.dispositions[0], status: 'resolved' }] };
   const unresolved = f.cli(f.recordArgs(falseResolution), falseResolution);
   assert.equal(unresolved.status, 2);
   assert.match(unresolved.stderr, /a current critical or high finding requires a fix and a new round/);
-  const firstAudit = f.okay(f.recordArgs(audit), audit);
+  const args = f.recordArgs(audit);
+  args[args.indexOf('--summary') + 1] = prose.summary;
+  const firstAudit = f.okay(args, audit);
+  const failedVerdict = f.okay(['verdict', '--base', f.base, '--json']);
+  for (const [surface, contents] of [
+    ['ledger', read(f.root, '.godpowers/evidence.jsonl')], ['record', JSON.stringify(firstAudit)], ['verdict', JSON.stringify(failedVerdict)]
+  ]) {
+    for (const [field, value] of Object.entries(prose)) assert.ok(!contents.includes(value), `${field} leaked in the ${surface}`);
+  }
+  assert.equal(firstAudit.verdict, 'fail');
+  const saved = firstAudit.round;
+  assert.deepEqual([saved.id, saved.workId, saved.base, saved.tree, saved.checkId, saved.reviewId, saved.verdict],
+    [audit.id, audit.workId, f.base, check.tree, check.id, review.id, 'fail']);
+  assert.deepEqual(saved.assessments.map(entry => entry.verdict), ['pass', 'fail', 'pass']);
+  assert.deepEqual(saved.assessments[1].findings.map(({ id, severity }) => [id, severity]), [['disclosure', 'high']]);
+  assert.deepEqual(saved.dispositions.map(({ id, status }) => [id, status]), [['disclosure', 'accepted']]);
+  assert.deepEqual(saved.followup.map(({ id, perspective, verdict }) => [id, perspective, verdict]),
+    [['disclosure', 1, 'pass'], ['disclosure', 2, 'fail'], ['disclosure', 3, 'pass']]);
+  assert.equal(failedVerdict.workflow.harden.recordId, firstAudit.id);
   assert.equal(f.completion().harden.recordId, firstAudit.id);
+  const ledgerAfterAudit = read(f.root, '.godpowers/evidence.jsonl');
+  const repeatedAudit = f.cli(args, audit);
+  assert.equal(repeatedAudit.status, 2, repeatedAudit.stderr);
+  assert.match(repeatedAudit.stderr, /round ID is already recorded/);
+  assert.equal(read(f.root, '.godpowers/evidence.jsonl'), ledgerAfterAudit);
   assert.equal(f.gate().ok, false);
   const plainAudit = f.recordArgs(falsePass).filter(arg => arg !== '--round-stdin');
   f.okay(plainAudit);
   assert.equal(f.completion().harden.status, 'blocked');
   assert.equal(f.completion().harden.reason, 'round-conflict');
-  assert.equal(f.gate().ok, false);
+  const conflictedGate = f.gate();
+  const verdict = f.okay(['verdict', '--base', f.base, '--json']);
+  assert.equal(conflictedGate.ok, false);
+  const conflictDetail = conflictedGate.checks.find(item => item.name === 'harden').detail;
+  assert.match(conflictDetail, /Inspect the conflicting round and its evidence/);
+  assert.match(conflictDetail, /round-conflict/);
+  assert.doesNotMatch(conflictDetail, /\/god-(?:review|harden)/);
+  assert.equal(verdict.security.status, 'blocked');
+  assert.deepEqual(verdict.workflow, conflictedGate.completion);
 
   const staleReview = f.open('review', 'standard', 'review-stale', check);
   write(f.root, 'src/app.js', 'module.exports = { publicField: 1 };\n');
@@ -188,8 +238,28 @@ test('audit dissent blocks ship and a correction requires fresh check, review an
   const newReview = f.open('review', 'standard', 'review-b', current);
   const reviewed = f.okay(f.recordArgs(newReview), newReview);
   const finalAudit = f.open('harden', 'council', 'audit-c', current, reviewed);
+  const unverified = structuredClone(finalAudit);
+  unverified.dispositions.push({ id: 'disclosure', status: 'unverified', evidence: 'The new output was not inspected.' });
+  const blockedFinding = f.cli(f.recordArgs(unverified), unverified);
+  assert.equal(blockedFinding.status, 2);
+  assert.match(blockedFinding.stderr, /unresolved findings block a pass/);
+
   finalAudit.dispositions.push({ id: 'disclosure', status: 'resolved', evidence: 'Observed only the public field in the new output.' });
+  const unexplained = structuredClone(finalAudit);
+  unexplained.assessments[0].verdict = 'fail';
+  const blockedAssessment = f.cli(f.recordArgs(unexplained), unexplained);
+  assert.equal(blockedAssessment.status, 2);
+  assert.match(blockedAssessment.stderr, /an unexplained failing assessment blocks a pass/);
+
+  fail(finalAudit, 'leftover-private-field', 3, { evidence: 'The third assessor believed privateField was still exported.' });
+  finalAudit.verdict = 'pass';
+  finalAudit.dispositions[1] = {
+    id: 'leftover-private-field', status: 'dismissed', evidence: 'Inspected src/app.js:1 and observed that the exported object contains only publicField.'
+  };
   const record = f.okay(f.recordArgs(finalAudit), finalAudit);
+  assert.deepEqual(record.round.dispositions, finalAudit.dispositions);
+  assert.equal(record.round.assessments[2].verdict, 'fail');
+  assert.equal(record.round.assessments[2].findings[0].severity, 'high');
   assert.equal(f.completion().harden.recordId, record.id);
   assert.equal(f.gate().ok, true);
 });
@@ -218,18 +288,48 @@ test('audit-only Council on low risk keeps review optional until an audit fix', 
   withoutReview.dispositions.push({ id: 'private-example', status: 'resolved', evidence: 'The document gives a public-field example.' });
   assert.equal(f.completion().review.reason, 'audit-correction-review');
   assert.equal(f.completion().harden.reason, 'audit-needs-review');
+  const blockedAudit = f.gate().checks.find(item => item.name === 'harden');
+  assert.equal(blockedAudit.ok, false);
+  assert.match(blockedAudit.detail, /audit-needs-review/);
+  assert.match(blockedAudit.detail, /Run \/god-review/);
+  assert.doesNotMatch(blockedAudit.detail, /\/god-harden/);
   assert.equal(f.cli(f.recordArgs(withoutReview), withoutReview).status, 2);
 
-  const review = f.okay([
-    'record', 'review', '--pass', '--base', f.base, '--expect-tree', fixed.tree, '--reviewer', REVIEWER,
-    '--builder', BUILDER, '--summary', 'Inspected the revised example', '--json'
+  const plainReview = (check, summary) => f.okay([
+    'record', 'review', '--pass', '--base', f.base, '--expect-tree', check.tree, '--reviewer', REVIEWER,
+    '--builder', BUILDER, '--summary', summary, '--json'
   ]);
+  const review = plainReview(fixed, 'Inspected the revised example');
   const afterReview = f.open('harden', 'council', 'low-d', fixed, review);
   afterReview.dispositions = withoutReview.dispositions;
   const final = f.okay(f.recordArgs(afterReview), afterReview);
   assert.equal(f.completion().review.recordId, review.id);
   assert.equal(f.completion().harden.recordId, final.id);
   assert.equal(f.gate().ok, true);
+
+  const completedRequests = f.handoff.requests;
+  f.handoff.requests = {};
+  f.save();
+  const stillPending = f.gate();
+  assert.equal(stillPending.ok, false);
+  assert.equal(stillPending.completion.workId, f.handoff.workId);
+  assert.equal(stillPending.completion.harden.status, 'pending');
+  f.handoff.requests = completedRequests;
+  f.save();
+  assert.equal(f.gate().ok, true);
+
+  f.retire();
+  write(f.root, 'src/app.js', 'module.exports = 2;\n');
+  const next = f.verify();
+  const nextReview = plainReview(next, 'Inspected the new application change');
+  const later = f.gate();
+  assert.equal(later.tier, 'normal');
+  assert.equal(later.ok, true);
+  assert.equal(later.completion, undefined);
+  const nextVerdict = f.okay(['verdict', '--base', f.base, '--json']);
+  assert.equal(nextVerdict.workflow.active, false);
+  assert.equal(nextVerdict.review.status, 'pass');
+  assert.equal(nextVerdict.evidenceDetails.review.recordId, nextReview.id);
 });
 
 test('a round recorded immediately before lock acquisition cannot be replayed', { timeout: 30000 }, async t => {
@@ -342,13 +442,161 @@ test('a round cannot publish after its ledger lock expires or is replaced', { ti
   const retry = f.open('review', 'council', 'expired-review', concurrent);
   const now = Date.now();
   const clock = t.mock.method(Date, 'now', () => now);
+  let elapsed = 29000;
   t.mock.method(fs, 'fsyncSync', fd => {
     sync(fd);
-    clock.mock.mockImplementation(() => now + 60000);
+    clock.mock.mockImplementation(() => now + elapsed);
   });
-  const expired = await run(f.recordArgs(retry), { cwd: f.root, stdin: JSON.stringify(retry) });
+  const ledgerPath = '.godpowers/evidence.jsonl';
+  const previous = read(f.root, ledgerPath);
+  const retryRound = () => run(f.recordArgs(retry), { cwd: f.root, stdin: JSON.stringify(retry) });
+  const nearExpiry = await retryRound();
+  assert.equal(nearExpiry.code, 2, nearExpiry.err);
+  assert.match(nearExpiry.err, /ledger lock/);
+  assert.equal(read(f.root, ledgerPath), previous);
+  assert.deepEqual(fs.readdirSync(path.dirname(lock)).filter(name => name.startsWith('evidence.jsonl.')), []);
+
+  elapsed = 60000;
+  clock.mock.mockImplementation(() => now);
+  const expired = await retryRound();
   assert.equal(expired.code, 2, expired.err);
   assert.match(expired.err, /ledger lock/);
   assert.equal(fs.existsSync(lock), true);
   assert.deepEqual(evidence.readAll(f.root).records, [original, concurrent]);
+});
+
+
+test('a round refuses to overwrite an external append while it syncs', { timeout: 30000 }, async t => {
+  const f = setup(t);
+  write(f.root, 'src/app.js', 'module.exports = "external append";\n');
+  const original = f.verify();
+  const round = f.open('review', 'council', 'external-append', original);
+  const file = path.join(f.root, '.godpowers', 'evidence.jsonl');
+  const external = { ...original, id: 'ev_external_7788aa', prev: original.digest };
+  delete external.local;
+  external.digest = evidence.digestOf(external);
+  const sync = fs.fsyncSync;
+  t.mock.method(fs, 'fsyncSync', fd => {
+    sync(fd);
+    fs.appendFileSync(file, JSON.stringify(external) + '\n');
+  });
+
+  const result = await run(f.recordArgs(round), { cwd: f.root, stdin: JSON.stringify(round) });
+  assert.equal(result.code, 2, result.err);
+  assert.match(result.err, /ledger changed/i);
+  const ledger = evidence.readAll(f.root);
+  assert.deepEqual(ledger.problems, []);
+  assert.deepEqual(ledger.records, [original, external]);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)).filter(name => name.startsWith('evidence.jsonl.')), []);
+});
+
+for (const operation of ['replace', 'rewrite']) {
+  test(`a round preserves a same-size external ledger ${operation}`, async t => {
+    const f = setup(t);
+    const check = f.verify();
+    const round = f.open('review', 'council', 'external-edit', check);
+    const file = path.join(f.root, '.godpowers', 'evidence.jsonl');
+    const original = fs.readFileSync(file, 'utf8');
+    const external = ' ' + original.slice(0, -1);
+    assert.notEqual(external, original);
+    assert.equal(Buffer.byteLength(external), Buffer.byteLength(original));
+    const sync = fs.fsyncSync;
+    t.mock.method(fs, 'fsyncSync', fd => {
+      sync(fd);
+      if (operation === 'replace') {
+        const replacement = write(f.root, '.git/replacement', external);
+        fs.renameSync(replacement, file);
+      } else {
+        fs.writeFileSync(file, external);
+        fs.utimesSync(file, new Date(0), new Date(0));
+      }
+    });
+    const result = await run(f.recordArgs(round), { cwd: f.root, stdin: JSON.stringify(round) });
+    assert.equal(result.code, 2, result.err);
+    assert.match(result.err, /ledger changed during publication/);
+    assert.equal(fs.readFileSync(file, 'utf8'), external);
+    assert.deepEqual(evidence.readAll(f.root).records, [check]);
+    assert.deepEqual(fs.readdirSync(path.dirname(file)).filter(name => name.startsWith('evidence.jsonl.')), []);
+  });
+}
+
+test('cleanup errors identify whether the round was recorded and preserve the write error', async t => {
+  const cases = [
+    ['completed publication', null, /Round recorded/],
+    ['refused publication', new Error('fixture flush error'), /fixture flush error/],
+    ['refused publication with no error message', new Error(), /Round was not recorded/],
+  ];
+  for (const [name, flushError, expected] of cases) {
+    await t.test(name, async child => {
+      const f = setup(child);
+      const check = f.verify();
+      const round = f.open('review', 'council', 'cleanup-test', check);
+      const ledgerPath = '.godpowers/evidence.jsonl';
+      const original = read(f.root, ledgerPath);
+      const cleanupError = new Error('fixture cleanup error');
+      const remove = fs.rmdirSync;
+      child.mock.method(fs, 'rmdirSync', (dir, ...args) => {
+        if (dir.startsWith(path.join(f.root, '.godpowers', 'evidence.jsonl.'))) throw cleanupError;
+        return remove(dir, ...args);
+      });
+      if (flushError) child.mock.method(fs, 'fsyncSync', () => { throw flushError; });
+      const attest = evidence.attest;
+      let reported;
+      child.mock.method(evidence, 'attest', (...args) => {
+        try {
+          return attest(...args);
+        } catch (error) {
+          reported = error;
+          throw error;
+        }
+      });
+      const result = await run(f.recordArgs(round), { cwd: f.root, stdin: JSON.stringify(round) });
+      assert.equal(result.code, 2, result.err);
+      assert.match(result.err, /Temporary ledger cleanup failed/);
+      const ledger = evidence.readAll(f.root);
+      assert.deepEqual(ledger.problems, []);
+      assert.ok(reported instanceof AggregateError);
+      assert.match(result.err, expected);
+      if (flushError) {
+        assert.doesNotMatch(result.err, /Round recorded/);
+        assert.equal(read(f.root, ledgerPath), original);
+        assert.deepEqual(ledger.records, [check]);
+        assert.equal(reported.errors.length, 2);
+        assert.equal(reported.errors[0], flushError);
+        assert.equal(reported.errors[1], cleanupError);
+      } else {
+        const [, written] = ledger.records;
+        assert.deepEqual(ledger.records, [check, written]);
+        assert.deepEqual(written.round, round);
+        assert.equal(f.completion().review.recordId, written.id);
+        assert.equal(reported.errors.length, 1);
+        assert.equal(reported.errors[0], cleanupError);
+      }
+    });
+  }
+});
+
+test('a sudden exit at the first ledger write leaves no stageable copy', t => {
+  const f = setup(t);
+  const check = f.verify();
+  const round = f.open('review', 'council', 'exit-review', check);
+  const before = read(f.root, '.godpowers/evidence.jsonl');
+  const stop = write(f.root, '.git/stop.cjs', [
+    "const fs = require('node:fs');",
+    'const write = fs.writeFileSync;',
+    'fs.writeFileSync = (target, data, options) => {',
+    "  if (typeof target !== 'number') return write(target, data, options);",
+    '  fs.writeSync(target,  "{");',
+    '  process.exit(86);',
+    '};', ''
+  ].join('\n'));
+  const result = f.cli(f.recordArgs(round), round, ['--require', stop]);
+  assert.equal(result.status, 86, result.stderr);
+  assert.equal(read(f.root, '.godpowers/evidence.jsonl'), before);
+  const entries = fs.readdirSync(path.join(f.root, '.godpowers'));
+  const leftovers = entries.filter(name => name.startsWith('evidence.jsonl.') && !name.endsWith('.lock'));
+  assert.equal(leftovers.length, 1);
+  git(f.root, 'add', '.godpowers');
+  assert.equal(git(f.root, 'ls-files', '--', '.godpowers/' + leftovers[0]), '');
+  assert.equal(read(f.root, path.join('.godpowers', leftovers[0], 'ledger')), '{');
 });

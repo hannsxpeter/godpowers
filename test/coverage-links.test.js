@@ -73,6 +73,31 @@ test('plan links normalize set order and retain old and unlinked requirements', 
   assert.equal(rows(root)[0].implemented.status, 'reported');
 });
 
+test('LF and CRLF plans give the same links, progress, and lint results', t => {
+  const root = fixture(t);
+  const lf = planText().replace('fields with commas are preserved.', 'fields with commas\n  are preserved.');
+  write(root, PLAN, lf);
+  const first = load().readPlan(root);
+  const lint = lintProject(root);
+  assert.deepEqual(first.requirements.map(row => row.id), ['R1', 'R2', 'R3']);
+  assert.equal(first.requirements[0].text, 'Encode commas. Done when: fields with commas are preserved.');
+  assert.match(first.requirements[0].token, /^R1@[0-9a-f]{64}$/);
+  assert.deepEqual([...first.slices], [[1, true], [2, false]]);
+  assert.equal(lint.errors, 0);
+
+  const crlf = lf.replaceAll('\n', '\r\n');
+  write(root, PLAN, crlf);
+  const second = load().readPlan(root);
+  assert.deepEqual(second.requirements, first.requirements);
+  assert.deepEqual(second.slices, first.slices);
+  assert.deepEqual(lintProject(root), lint);
+
+  write(root, PLAN, crlf.replace('are preserved.', 'are escaped.'));
+  const changed = tokens(root);
+  assert.notEqual(changed[0], first.requirements[0].token);
+  assert.equal(changed[1], first.requirements[1].token);
+});
+
 test('lint reports scoped diagnostics and withholds invalid tokens', t => {
   const root = fixture(t);
   write(root, PLAN, planText({
@@ -91,9 +116,23 @@ test('lint reports scoped diagnostics and withholds invalid tokens', t => {
   assert.match(load().readPlan(root).diagnostics[0].message, /JSON/i);
 });
 
+const truncatedPlan = '# Plan\n\n## Requirements\n- R1: (requirement). Done when: (observable check).\n';
+
+test('a readable truncated plan reports missing sections and a template placeholder', t => {
+  const root = fixture(t);
+  write(root, PLAN, truncatedPlan);
+  const lint = lintProject(root);
+  const planDiagnostics = lint.diagnostics.filter(entry => entry.file === PLAN);
+  assert.deepEqual(planDiagnostics.map(({ severity, message }) => [severity, message]), [
+    ['error', 'PLAN.md needs a "## Goal" section'],
+    ['error', 'PLAN.md needs a "## Slices" section'],
+    ['warning', 'PLAN.md still has template placeholders']
+  ]);
+});
+
 for (const [problem, text, message] of [
-  ['oversized', planText() + ' '.repeat(128 * 1024), /128 KiB size limit/],
-  ['invalid UTF-8', Buffer.concat([Buffer.from(planText()), Buffer.from([0xff])]), /invalid UTF-8/]
+  ['oversized', truncatedPlan + '\n'.repeat(128 * 1024), /128 KiB size limit/],
+  ['invalid UTF-8', Buffer.concat([Buffer.from(truncatedPlan), Buffer.from([0xff])]), /invalid UTF-8/]
 ]) {
   test(`a plan with ${problem === 'oversized' ? 'too many bytes' : problem} warns and withholds requirement coverage`, t => {
     const root = fixture(t);
@@ -103,9 +142,11 @@ for (const [problem, text, message] of [
     assert.deepEqual(plan.requirements, []);
     assert.equal(plan.diagnostics[0].severity, 'warning');
     assert.match(plan.diagnostics[0].message, message);
-    const lint = lintProject(root, { plan });
+    const lint = lintProject(root);
     assert.equal(lint.errors, 0);
-    assert.ok(lint.diagnostics.some(entry => entry.file === PLAN && entry.severity === 'warning' && message.test(entry.message)));
+    const planDiagnostics = lint.diagnostics.filter(entry => entry.file === PLAN);
+    assert.deepEqual(planDiagnostics, [{ file: PLAN, ...plan.diagnostics[0] }]);
+    assert.match(planDiagnostics[0].message, /Skipping all plan lint and coverage/);
   });
 }
 

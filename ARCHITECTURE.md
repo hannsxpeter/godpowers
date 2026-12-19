@@ -121,6 +121,18 @@ taking the append lock and stores the supplied value. A later edit can make the
 record stale but cannot attach that pass to the edit. The lock serializes
 ledger writers. It cannot freeze the filesystem during a review.
 
+Readers validate tracked rounds and their references to earlier checks
+and reviews in the same ledger. Broken references are integrity errors.
+The ledger limit is 16 MiB and each round is limited to 64 KiB. Writers
+wait up to one 30-second lease. A tracked submission rechecks its
+prerequisites under the lock and verifies ownership before replacing the
+ledger by renaming a temporary file. Writers refuse to start the final
+write in the last second of the lease. Before rename the writer also
+checks the original ledger identity, size and timestamps. A private
+staging directory ignores its contents in Git, even after interruption.
+Failed audit rounds retain structured outcomes with narrative withheld. This local advisory lock cannot
+protect against a process suspended between its last check and the write.
+
 Every record matches only the exact `tree`; there is no second, narrower
 fingerprint, so any edit, documentation included, makes a record stale (records
 do not carry a code fingerprint that could outlive an edit; a record that still
@@ -210,8 +222,13 @@ documentation and test files, or no change, make it low; anything else is
 normal. With no base the tier is high, so the gate relaxes only when the CLI can
 see what changed. The gate requires a passing check for every tier, a review at
 normal and high, and a security record at high, and always blocks on an open
-critical risk. Records a tier does not need show as ok with the reason. When a
-base exists it also runs `testguard` and shows its findings as a warning that
+critical risk. A Handoff can require review or audit at any tier.
+Completion matches the saved base, fingerprint, builders, requested mode
+and prerequisite record IDs. A pending or conflicting round blocks the
+gate, even with an ordinary pass. A failed tracked audit requires a fresh
+check and review before the next audit. Status and verdict use the same
+completion rules. The gate marks optional checks as OK and explains why
+they are optional. When a base exists it also runs `testguard` and shows its findings as a warning that
 does not block, and warns when the `docs:` or `risk:` setting in STATE.md
 differs from the base commit's (a missing file there means no setting, an unreadable one is reported). Outside a git work tree the ship gate fails (`git` check, error): there is no fingerprint to bind a record to, so no record counts. The stop gate still allows the stop there, because hooks fail open.
 `drift.js` adds one more warning: the

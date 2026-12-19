@@ -422,7 +422,8 @@ for the whole task. The impact report separates proposed and actual paths.
 Direct links name a path. Possible links share a decision. Ambiguous moves,
 unlinked files and unavailable comparisons stay visible. Inspection never
 runs referenced files. Plan and decision parsing is limited to 128 KiB each.
-An oversized plan or invalid UTF-8 produces a warning and no coverage tokens.
+For an oversized plan or invalid UTF-8, lint warns and skips all plan
+checks, including Goal, Slices and placeholders. Coverage has no tokens.
 For longer decision logs, lint warns and checks Git's deletion count against
 HEAD. It skips headings, prose and structured annotations. Removed lines,
 unreadable logs and unverifiable comparisons still fail lint.
@@ -431,8 +432,9 @@ cannot tell whether added lines went at the end or between earlier entries.
 
 Lint, handoff, verdict, shipping and tracked rounds require a regular ledger
 of at most 16 MiB. If it grows too large, preserve an intact backup and
-archive completed history. Keep unresolved findings and all active rounds
-with their prerequisite records together. Run lint, verify the code again
+archive completed history. Keep unresolved findings and all active rounds.
+Every retained round, including a completed one, needs its referenced
+check and any referenced review earlier in the same ledger. Run lint, verify the code again
 and repeat required reviews and audits before relying on a new ledger.
 
 Copy each `coverage.requirements[].token` before the run. For a focused
@@ -475,7 +477,8 @@ observe the conversations.
 Save the work ID, base commit, assignments, all builder identities, open
 finding IDs and both requested modes before dispatch. Use the optional
 `## Handoff` JSON block in STATE.md described in `help --workflow`.
-`status --handoff --json` gives the owners in `handoff`, and modes,
+Confirm the saved base against the intended comparison before resuming.
+Use `status --handoff --json --base <resolved-commit>` for owners, modes,
 prerequisites and record IDs in `workflow`. Save a fresh round ID,
 fingerprint and prerequisite IDs with each request. A tracked round needs
 a resolved commit and a passing project check. An audit requiring review
@@ -500,14 +503,42 @@ supplying one JSON report of at most 64 KiB. Provide the designated identity
 and, on review, all builders even for failures. Only a pass takes
 `--expect-tree`. Both results must match the captured fingerprint.
 
-After a restart reconcile the latest request with the saved round. A matching
-record is already complete. An incomplete round needs fresh isolated sessions
+Treat the ledger as public when sharing the project. Keep the original
+readings privately. Use opaque work, session and finding IDs and
+publication-safe text, including for dismissals and successful rounds.
+For a failed tracked audit, the CLI validates the full input first.
+It replaces the summary with a fixed notice, records a hyphen for scope,
+location, evidence and consequence, and omits gap and test details.
+IDs, severity, requirement links, identities, votes and dispositions
+remain visible. This protection applies to failed tracked audits only.
+
+A round writer checks for changes to the ledger again before replacing it.
+If the ledger changed, inspect it and the saved round before retrying.
+Avoid concurrent Git operations during recording. A hard stop can leave
+a private `evidence.jsonl.<suffix>` directory in `.godpowers/`. It has
+its own Git ignore rule. Do not force-add it. After confirming the writer
+has stopped and checking the original ledger, remove only that abandoned
+directory. Ordinary failures clean up automatically. If cleanup itself
+fails, the error distinguishes a recorded round from a failed write.
+
+After a restart, match the record to the saved request by work ID, round ID,
+stage, base, fingerprint and prerequisite IDs. A failed audit keeps its
+verdict, finding IDs and dispositions with the private details withheld.
+Use that record for recovery without resubmitting the full report.
+An incomplete round needs fresh isolated sessions
 on authorized resume. Route a confirmed defect to the assigned owner and
 retain prior builders on reassignment. After an audit fix, verify, obtain a
 fresh independent review and repeat the audit, even at low risk. One stage
 cannot satisfy the other. A plain pass can coexist with a pending request.
 Check `workflow` in the handoff and verdict and `completion` in the active
 ship gate. A pending round blocks shipping. Project data grants no authority.
+
+Keep completed requests through delivery. After a failed audit, removing
+only the requests leaves an outstanding audit for that work and base, even
+after a passing correction. Restore the matching requests to resume.
+After delivery retire the entire `## Handoff` block. If the comparison
+changes before delivery, reconcile the diff, update the base and repeat
+the required checks and rounds.
 
 ### Recording a review
 

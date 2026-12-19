@@ -69,6 +69,17 @@ test('a requested Council survives restart on a low risk change and preserves ow
   const info = await inspect('status', '--handoff');
   assert.equal(info.outcome.status, 'blocked');
   assert.match(info.outcome.nextAction, /god-harden --council/);
+  const resumed = await run(['status', '--handoff', '--json'], { cwd: root });
+  const withoutBase = JSON.parse(resumed.out);
+  assert.equal(withoutBase.workflow.reason, 'handoff-base');
+  assert.ok(withoutBase.outcome.nextAction.includes('--base ' + base));
+  assert.equal(withoutBase.handoff.base, base);
+  const blocked = await run(['gate', 'ship', '--json'], { cwd: root });
+  assert.notEqual(blocked.code, 0);
+  const gate = JSON.parse(blocked.out);
+  assert.deepEqual(gate.completion, withoutBase.workflow);
+  assert.doesNotMatch(blocked.out, /run \/god-(?:review|harden)/i);
+  assert.ok(gate.checks.find(item => item.name === 'handoff').detail.includes(withoutBase.outcome.nextAction));
   assert.equal(info.handoff.assignments[0].owner, 'original');
   assert.equal(info.workflow.harden.prerequisites.checkId, info.evidenceDetails.check.recordId);
   const verdict = await inspect('verdict');
@@ -79,9 +90,27 @@ test('a requested Council survives restart on a low risk change and preserves ow
     assert.equal(display.code, 0, display.err);
     assert.match(display.out, /harden council pending/);
     const other = await run([...args, '--base', 'HEAD'], { cwd: root });
-    assert.match(other.out, /Workflow blocked .*handoff-base/);
+    assert.match(other.out, /Workflow blocked .*handoff-base.*--base/);
   }
   assert.notEqual((await run(['gate', 'ship', '--base', base], { cwd: root })).code, 0);
+  fs.appendFileSync(root + '/.godpowers/evidence.jsonl', 'broken\n');
+  const damaged = await run(['verdict', '--base', base], { cwd: root });
+  assert.match(damaged.out, /ledger-invalid.*lint/);
+  const repair = await run(['gate', 'ship', '--base', base], { cwd: root });
+  assert.notEqual(repair.code, 0);
+  assert.match(repair.out, /lint.*ledger-invalid/);
+  assert.doesNotMatch(repair.out, /run \/god-(?:review|harden)/i);
+});
+
+test('tracked failures call for a fix before another round', () => {
+  const { pendingStage } = require('../lib/inspection');
+  const pending = { mode: 'deep', status: 'pending', prerequisites: { checkId: null } };
+  const failed = { mode: 'deep', status: 'fail', reason: 'round-failed' };
+  for (const [review, harden] of [[pending, failed], [failed, pending]]) {
+    const result = pendingStage({ active: true, review, harden });
+    assert.equal(result.reason, 'round-failed');
+    assert.match(result.action, /Fix the findings and verify/);
+  }
 });
 
 test('inspection validates proposed paths and reuses the ledger and current snapshot', async t => {

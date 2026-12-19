@@ -27,9 +27,12 @@ function handoffText(value) {
 
 test('handoff opts in with independent requests and owns paths and open findings', () => {
   assert.deepEqual(state.parse(stateText()).handoff, { value: null, diagnostics: [] });
-  const parsed = state.parse(stateText() + handoffText(fixture));
-  assert.deepEqual(parsed.handoff, { value: fixture, diagnostics: [] });
-  assert.deepEqual(state.validate(parsed), []);
+  const text = stateText() + handoffText(fixture);
+  for (const source of [text, text.replaceAll('\n', '\r\n')]) {
+    const parsed = state.parse(source);
+    assert.deepEqual(parsed.handoff, { value: fixture, diagnostics: [] });
+    assert.deepEqual(state.validate(parsed), []);
+  }
 });
 
 test('legacy prose under Handoff keeps the project opted out', () => {
@@ -50,6 +53,7 @@ test('malformed handoff data gives an error and exposes no untrusted content', (
     { ...fixture, findings: ['quoted-csv', 'quoted-csv'] },
     { ...fixture, requests: { review: { mode: 'guess' } } },
     { ...fixture, requests: { audit: { mode: 'standard' } } },
+    { ...fixture, requests: { harden: { mode: 'council', round: { id: 'audit-1', tree, checkId, reviewId: null } } } },
     { ...fixture, requests: { review: { mode: 'council', round: { ...fixture.requests.review.round, reviewId } } } }
   ]) {
     const parsed = state.parse(stateText() + handoffText(value));
@@ -108,8 +112,22 @@ test('the ledger validates stored round prerequisites, duplicate IDs, and partic
     write(root, '.godpowers/evidence.jsonl', records.join('\n') + '\n');
     return readAll(root);
   };
-  const first = inspect([check, attestation]);
+  const audit = {
+    kind: 'harden', id: 'ev_audit_000001', fp: 1, time: 'then', tree, verdict: 'pass', roleVersion: 1,
+    reviewer: REVIEWER, roundBuilders: [BUILDER], round: { ...round, id: 'round-b', stage: 'harden', reviewId }
+  };
+  const first = inspect([check, attestation, audit]);
   assert.deepEqual(first.problems, []);
+  assert.deepEqual(first.records.map(record => record.id), [check.id, attestation.id, audit.id]);
+  const [retainedCheck, retainedReview, retainedAudit] = first.records;
+  for (const [rows, missing, reason] of [
+    [[retainedReview], retainedReview, /check reference/],
+    [[retainedCheck, retainedAudit], retainedAudit, /review reference/]
+  ]) {
+    const archived = inspect(rows);
+    assert.match(archived.problems.find(problem => problem.severity === 'error')?.message, reason);
+    assert.ok(!archived.records.some(record => record.id === missing.id));
+  }
   // Git's union driver keeps both branches' records, including their original prev links.
   const otherCheck = { ...check, id: 'ev_check_000002', tree: 'c'.repeat(64), prev: null };
   const other = {
@@ -141,12 +159,20 @@ test('the ledger validates stored round prerequisites, duplicate IDs, and partic
   ]) {
     const blocked = completion({ ...context, ...override });
     assert.equal(blocked.reason, reason);
+    assert.equal(Object.hasOwn(blocked, 'savedBase'), reason === 'handoff-base');
+    if (reason === 'handoff-base') assert.equal(blocked.savedBase, base);
     assert.equal(blocked.review.status, 'blocked');
   }
   const differentBuilders = { ...value, builders: ['openai/gpt-6.2-sol/medium'] };
   const conflict = completion({ ...context, state: { handoff: { value: differentBuilders, diagnostics: [] } } });
   assert.equal(conflict.review.reason, 'round-conflict');
   assert.equal(conflict.review.status, 'blocked');
+
+  const dismissed = { id: 'false-alarm', status: 'dismissed', evidence: 'Observed the unchanged public output.' };
+  for (const dispositions of [[{ ...dismissed, status: 'fixed' }], [dismissed, dismissed]]) {
+    const damaged = inspect([check, { ...attestation, round: { ...round, dispositions } }]);
+    assert.match(damaged.problems.find(problem => problem.severity === 'error')?.message, /invalid or duplicate finding dispositions/);
+  }
 
   for (const [rows, error] of [
     [[attestation, check], /check reference/],
