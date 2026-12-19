@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.7.0] - 2026-12-19
+
 ### Added
 
 - Optional review and audit Councils reuse the four existing roles and eight
@@ -16,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   actual impact, and implementation, exercise, verification and review by
   requirement. Existing projects can keep their current files.
 - The release check now compares the manifests and bytes of two local packs.
+
+- Tracked Council rounds restore the saved comparison base on resume. Plans
+  with LF or CRLF line endings both retain their requirement links.
+- Failed tracked audits withhold private narrative. Ledger writes check for
+  external changes before publication, and an interrupted write can leave
+  an ignored scratch copy.
 
 ## [7.6.0] - 2026-12-18
 

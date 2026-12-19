@@ -3,7 +3,7 @@
 # Godpowers
 
 [![npm version](https://img.shields.io/npm/v/%40hxp-tools%2Fgodpowers?label=npm&labelColor=101722&color=69edb8)](https://www.npmjs.com/package/@hxp-tools/godpowers)
-[![Release 7.6.0](https://img.shields.io/badge/release-v7.6.0-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.6.0)
+[![Release 7.7.0](https://img.shields.io/badge/release-v7.7.0-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.7.0)
 [![T3 Code](https://img.shields.io/badge/T3_Code-Claude_%2B_Codex-f2ebdd?labelColor=101722)](#t3-code)
 [![CI on main](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f2ebdd?labelColor=101722)](LICENSE)
@@ -14,7 +14,7 @@ Describe the task with `/god` in Claude Code or `$god` in Codex and
 [T3 Code](#t3-code). The agent plans, tests and gets independent review.
 You decide when to ship.
 
-[Install](#install) · [Workflow](#how-it-works) · [New in 7.6](#whats-new-in-76) · [Commands](#commands)
+[Install](#install) · [Workflow](#how-it-works) · [New in 7.7](#whats-new-in-77) · [Commands](#commands)
 
 ## Install
 
@@ -85,27 +85,17 @@ committed ledger. Keep sensitive details private. Use opaque finding IDs and
 publication-safe summaries. Exclude temporary ledger files from commits,
 including any left by interrupted writes.
 
-## What's new in 7.6
+## What's new in 7.7
 
-**Upgrade before your next review.** [Rerun the installer](#install) to update
-the CLI and skills together, or update through Claude Code's `/plugin`.
-Older `@7` skills omit required arguments.
+- Use `--council` with `/god-review` or `/god-harden` for three independent
+  assessments. Add `--deep` for one exchange about disputed findings.
+- Handoffs show prior decisions, impact and evidence by requirement.
+  Saved rounds can resume after a restart. [Linked work](docs/reference.md#linked-work)
+- The release check packs twice offline and compares the contents and bytes.
 
-- Set `--builder` once per builder and `--reviewer` for the reviewer, whose
-  provider and model must differ from each builder's. Audit passes also need
-  `--reviewer`. Repeat required reviews and audits with the
-  [updated commands](docs/reference.md#recording-a-review).
-- A failed audit blocks shipping at every risk tier. Fix the findings,
-  verify and repeat review and audit. Pass the same `--base` to handoff and ship.
-
-### How Godpowers keeps track of a change
-
-- Reviews and audits apply to the captured tree. In scripts,
-  [capture the fingerprint first](docs/reference.md#recording-a-review).
-- Handoffs report live evidence, saved notes and one next action.
-- Reminders name changes to verification and critical risks.
-- Repeated scoped corrections can inform regression tests or decisions.
-  [See an example](docs/reference.md#recurring-corrections).
+[Rerun the installer](#install) to update the CLI and skills together.
+Upgrading from 7.5 or earlier? See the [7.6 upgrade notes](CHANGELOG.md#760---2026-12-18)
+for required builder and reviewer identities.
 
 ## Try it in a project
 
