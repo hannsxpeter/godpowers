@@ -14,8 +14,8 @@ updated: 2026-12-19
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
-- Released 7.7.0 from 5382189. A clean tag build matched the public npm archive byte for byte. The signature, provenance and fresh install passed.
-- Updated the global CLI and all 14 existing local host profiles. Verified eight commands, four agents, the Claude Code and Codex hooks, and the preserved local agent presets.
+- Released 7.7.1 from 6653a87 with the documentation cleanup. A clean tag build matched the public npm archive byte for byte. The signature, provenance and fresh install passed.
+- Updated the global CLI and all 14 existing local host profiles to 7.7.1. Verified eight commands, four agents, the Claude Code and Codex hook registrations, and the preserved local agent presets.
 - PR #120 delivered linked requirements, project memory, impact analysis, durable handoffs, optional Councils and package repeatability. The [implementation plan](PLAN.md) records the checks and review history.
 - A [live trial](../docs/behavior-eval.md#live-godpowers-770-trial-in-codex-and-claude-code) exercised all four roles across Codex and Claude Code. Both review and audit paths rejected incomplete or stale evidence and passed on the corrected tree.
 
