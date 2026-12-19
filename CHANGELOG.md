@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.6.0] - 2026-12-18
+
 ### Changed
 
 - Review passes now require `--builder` for each distinct builder and
@@ -24,6 +26,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ship gate. A new offline test exercises this flow across both host installs.
 - `status --base <ref>` now exits 2 unless you also pass `--handoff`.
   Earlier versions silently ignored the comparison base.
+
+### Upgrade
+
+- **Breaking change for scripts and older skills.** Older skills that call
+  `@7` omit required identity arguments. Update the CLI and skills together
+  with `npx -y @hxp-tools/godpowers@latest --claude --codex --global`.
+  Omit any host you do not use. For the Claude Code plugin, update
+  Godpowers through `/plugin`. Use one installation method per host.
+- Before recording a pass, check that `godpowers help` lists `--builder`.
+  Keep passing the fingerprint captured before review or audit with
+  `--expect-tree`. Older scripts must also supply the identities above.
 
 ## [7.5.4] - 2026-12-18
 

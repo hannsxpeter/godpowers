@@ -11,9 +11,9 @@ node --test test/behavior-*.test.js
 
 ## Four-role trial
 
-Run `node --test test/behavior-agents.test.js` to exercise the installed
-Claude Code and Codex CLIs together. This test scripts the workers' inputs
-and outputs. It uses a temporary profile and a Git fixture. It checks role
+Run `node --test test/behavior-agents.test.js` to exercise the Godpowers
+CLI copies installed for Claude Code and Codex. This test scripts the
+workers' inputs and outputs. It uses a temporary profile and a Git fixture. It checks role
 discovery in the installed files, verifies the code, rejects stale evidence,
 and compares the handoff with the ship gate after a security fix.
 It runs offline as part of `npm test`.

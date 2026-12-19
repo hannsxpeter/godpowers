@@ -153,3 +153,8 @@ Context: The normal-risk gate warned about a failed audit while handoff blocked.
 Decision: A failed audit on the current fingerprint blocks all tiers. Optional audits remain optional when absent. Limit Claude inspection roles to Read, Grep and Glob. The lead supplies the exact diff, history, command output and any requested probes.
 Why: Plan mode alone allowed shell writes. Tool allowlists remove that capability while preserving independent review of the code and evidence.
 Compatibility: An older client can record a security pass without an auditor. Ignore that pass when the same code has a failed audit. A new fingerprint needs its own evidence under the existing risk rules.
+
+## 2026-12-18: Release the handoff changes together as 7.6.0
+Context: As in 7.5.0, earlier scripts and skills that use the floating @7 CLI can omit required review arguments.
+Decision: Keep the 7.x project format and release line. Document the breaking script change and require users to update the CLI and skills together. Keep the gate closed when identities are missing.
+Why: The shared major-version install path serves existing projects. An older caller cannot safely attest a pass without identifying the participants. The release check compares npm with a clean tagged checkout because local file permissions can affect archive integrity.

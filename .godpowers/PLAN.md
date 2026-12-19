@@ -18,3 +18,5 @@ Carry a change through planning, implementation, independent review and security
 - [x] 4. (behavior) Align the ship gate and failed security evidence.
 - [x] 5. (behavior) Remove shell access from the three read-only Claude roles and provide original runner output.
 - [x] 6. (behavior) Install the checked package and verify the synced roles on an isolated change.
+- [ ] 7. (behavior) Publish the verified 7.6.0 CLI, Claude Code plugin and skills from one commit.
+- [ ] 8. (behavior) Compare the public archive with the tag, install cleanly and repeat the four-role handoff with synced presets.

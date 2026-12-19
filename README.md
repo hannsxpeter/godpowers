@@ -3,7 +3,7 @@
 # Godpowers
 
 [![npm version](https://img.shields.io/npm/v/%40hxp-tools%2Fgodpowers?label=npm&labelColor=101722&color=69edb8)](https://www.npmjs.com/package/@hxp-tools/godpowers)
-[![Release 7.5.4](https://img.shields.io/badge/release-v7.5.4-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.5.4)
+[![Release 7.6.0](https://img.shields.io/badge/release-v7.6.0-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.6.0)
 [![T3 Code](https://img.shields.io/badge/T3_Code-Claude_%2B_Codex-f2ebdd?labelColor=101722)](#t3-code)
 [![CI on main](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f2ebdd?labelColor=101722)](LICENSE)
@@ -15,7 +15,7 @@ Describe the task in plain language. Use `/god` in Claude Code or
 the work, run your tests and bring in an independent reviewer.
 You decide when to ship.
 
-[Install](#install) · [Workflow](#how-it-works) · [New in 7.5](#whats-new-in-75) · [Commands](#commands)
+[Install](#install) · [Workflow](#how-it-works) · [New in 7.6](#whats-new-in-76) · [Commands](#commands)
 
 ## Install
 
@@ -91,18 +91,23 @@ Claude Code and Codex share [project files](docs/reference.md#project-files)
 in `.godpowers/`. Commit that directory with your code. In a new session,
 ask “Catch me up” to see what landed and what still needs work.
 
-## What's new in 7.5
+## What's new in 7.6
 
-**Upgrading from 7.4?** [Rerun the installer](#install) before your next
-review. If you use the Claude Code plugin, update Godpowers through
-`/plugin` instead. Older skills that call `@7` omit the new required
-`--expect-tree` argument.
+**Upgrade before your next review.** [Rerun the installer](#install) to
+update the CLI and skills together, or update the Claude Code plugin
+through `/plugin`. Older skills that call `@7` omit required arguments.
 
-**Using this checkout?** The next release also requires a reviewer identity
-on review and audit passes and builder identities on review passes.
-The reviewer must use a different provider and model from every builder.
-Earlier records remain in history. Repeat any required review and audit
-with the [updated commands](docs/reference.md#recording-a-review).
+- **Reviews identify everyone who built the change.** Pass `--builder`
+  once per distinct builder and `--reviewer` for the independent reviewer.
+  The reviewer must use a different provider and model from every builder.
+  Audit passes also need `--reviewer` for the auditor. Earlier records stay
+  in history. Repeat any required review or audit with the
+  [updated commands](docs/reference.md#recording-a-review).
+- **Failed security audits block shipping at every risk tier.** Fix the
+  findings, verify the change and repeat review and audit. The handoff and
+  ship gate can use the same `--base`.
+
+### How Godpowers keeps track of a change
 
 - **Reviews stay with the files that were reviewed.** A delayed pass can no
   longer cover an edit made while the reviewer was working. If you script
