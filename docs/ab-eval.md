@@ -110,10 +110,10 @@ uncached input. In the runs with full logs, review, security, and ship took 55
 to 60% of the Godpowers tokens, and every run, with or without Godpowers,
 shipped the same top gap: a misspelled flag silently disabled the gate.
 
-So `/god` now runs the security pass only for changes that touch a trust
-boundary and ships only on request, and the skills require every subagent's
-model and effort to be set explicitly: in one of two runs the reviewer had
-silently inherited the session's model at xhigh. The proportional column is a
+In the proportional variant, `/god` ran the security pass for changes to a
+trust boundary and shipped only on request. The skills required an explicit
+model and effort for every subagent. In one of two earlier runs the reviewer
+had silently inherited the session's model at xhigh. The proportional column is a
 re-run of the same task with those changes. Both runs stopped after the review,
 set their reviewer's effort explicitly (one also chose a smaller model), and
 got "ship as is" from the blind reviewer, at a little over half the previous

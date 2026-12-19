@@ -4,7 +4,7 @@ const fs = require('node:fs');
 
 const evidence = require('../lib/evidence');
 const gitTools = require('../lib/git');
-const { git, read, run, stateText, tempDir, v7Repo, write, allowSlowGit } = require('./helpers');
+const { git, read, run, stateText, tempDir, v7Repo, write, allowSlowGit, agentFlags } = require('./helpers');
 
 test.beforeEach(allowSlowGit);
 
@@ -204,7 +204,8 @@ test('handoff keeps current evidence separate from earlier trees and withholds i
   const verify = 'node -e "console.log(\'private check output\')"';
   const root = fixture(t, v7Repo({ verify }));
   await record(root, 'verify', verify);
-  await record(root, 'record', 'review', '--pass', '--summary', 'private review notes', '--expect-tree', gitTools.treeFingerprint(root));
+  await record(root, 'record', 'review', '--pass', '--summary', 'private review notes', '--expect-tree', gitTools.treeFingerprint(root),
+    ...agentFlags('review'));
   await record(root, 'record', 'harden', '--fail', '--summary', 'private harden notes');
   await record(root, 'record', 'ship', '--pass', '--summary', 'private ship notes');
   const display = await handoff(root, false);
@@ -312,6 +313,79 @@ function saveOutcome(root, fields, { commit = true } = {}) {
 
 const verifyDemo = root => record(root, 'verify', 'node -e "process.exit(0)"');
 
+test('a security pass without current review blocks even a recorded complete handoff', async t => {
+  const root = fixture(t, v7Repo({ stage: 'done' }));
+  saveOutcome(root, 'outcome: complete\nreason: Finished the audit.');
+  await verifyDemo(root);
+  const tree = gitTools.treeFingerprint(root);
+  const passing = ['--pass', '--summary', 'checked', '--expect-tree', tree];
+  await record(root, 'record', 'harden', ...passing, ...agentFlags('harden'));
+  const result = await handoff(root);
+  assert.equal(result.outcome.status, 'blocked');
+  assert.match(result.outcome.nextAction, /\/god-review/);
+  assert.match(await handoff(root, false), /Outcome: blocked.*review/);
+  await record(root, 'record', 'review', ...passing, ...agentFlags('review'));
+  assert.equal((await handoff(root)).outcome.status, 'complete');
+});
+
+test('completion uses the release tier and accepts an explicit comparison base', async t => {
+  const root = fixture(t, v7Repo());
+  git(root, 'tag', 'v1.0');
+  write(root, 'src/security/profile.js', 'module.exports = 1;');
+  write(root, STATE, stateText({ stage: 'done' }));
+  git(root, 'add', '-A');
+  git(root, 'commit', '-qm', 'finish a security change');
+  await verifyDemo(root);
+  assert.match((await handoff(root)).outcome.nextAction, /\/god-review/);
+  const compare = async ref => run(['status', '--handoff', '--json', '--base', ref], { cwd: root });
+  assert.equal(JSON.parse((await compare('HEAD')).out).outcome.status, 'complete');
+  assert.equal((await compare('missing-base')).code, 2);
+  const passing = ['--pass', '--summary', 'checked', '--expect-tree', gitTools.treeFingerprint(root)];
+  await record(root, 'record', 'review', ...passing, ...agentFlags('review'));
+  assert.match((await handoff(root)).outcome.nextAction, /\/god-harden/);
+  await record(root, 'record', 'harden', ...passing, ...agentFlags('harden'));
+  assert.equal((await handoff(root)).outcome.status, 'complete');
+});
+
+test('a ship-stage handoff needs both passes for high-risk code', async t => {
+  const root = fixture(t, v7Repo({ stage: 'ship' }));
+  await verifyDemo(root);
+  const passing = ['--pass', '--summary', 'checked', '--expect-tree', gitTools.treeFingerprint(root)];
+  assert.match((await handoff(root)).outcome.nextAction, /\/god-review/);
+  await record(root, 'record', 'review', ...passing, ...agentFlags('review'));
+  assert.match((await handoff(root)).outcome.nextAction, /\/god-harden/);
+  await record(root, 'record', 'harden', ...passing, ...agentFlags('harden'));
+  assert.equal((await handoff(root)).outcome.status, 'ready');
+});
+
+test('a normal-risk handoff completes after independent review alone', async t => {
+  const root = fixture(t, v7Repo());
+  git(root, 'tag', 'v1.0');
+  write(root, 'src/app.js', 'module.exports = 2;');
+  write(root, STATE, stateText({ stage: 'done' }));
+  git(root, 'add', '-A');
+  git(root, 'commit', '-qm', 'finish a normal change');
+  await verifyDemo(root);
+  assert.match((await handoff(root)).outcome.nextAction, /\/god-review/);
+  await record(root, 'record', 'review', '--pass', '--summary', 'checked',
+    '--expect-tree', gitTools.treeFingerprint(root), ...agentFlags('review'));
+  const info = await handoff(root);
+  assert.equal(info.evidence.current.harden, 'none');
+  assert.equal(info.outcome.status, 'complete');
+  await record(root, 'gate', 'ship');
+});
+
+test('without a base a finished task needs both passes just like the ship gate', async t => {
+  const root = fixture(t, v7Repo({ stage: 'done' }));
+  await verifyDemo(root);
+  assert.equal((await handoff(root)).outcome.status, 'blocked');
+  const passing = ['--pass', '--summary', 'checked', '--expect-tree', gitTools.treeFingerprint(root)];
+  await record(root, 'record', 'review', ...passing, ...agentFlags('review'));
+  assert.match((await handoff(root)).outcome.nextAction, /\/god-harden/);
+  await record(root, 'record', 'harden', ...passing, ...agentFlags('harden'));
+  assert.equal((await handoff(root)).outcome.status, 'complete');
+});
+
 test('handoff keeps a positive outcome when a root or its parent has no prior state', async t => {
   const root = fixture(t, v7Repo());
   await verifyDemo(root);
@@ -380,6 +454,7 @@ test('handoff at a shallow boundary withholds completion and preserves a recorde
 
 test('handoff keeps a ledger chain warning visible without blocking a current pass', async t => {
   const root = fixture(t, v7Repo());
+  git(root, 'tag', 'v1.0');
   await record(root, 'verify', '--waive', 'first ledger record');
   await verifyDemo(root);
   const [, retained] = read(root, LEDGER).trimEnd().split('\n');
@@ -400,6 +475,7 @@ test('handoff keeps a ledger chain warning visible without blocking a current pa
 
 test('handoff derives ready and complete for the recorded task from current evidence', async t => {
   const root = fixture(t, v7Repo());
+  git(root, 'tag', 'v1.0');
   assert.deepEqual((await handoff(root)).outcome, {
     status: 'unknown',
     reason: 'No declared check passed on the current code.',
@@ -456,6 +532,7 @@ test('handoff reports a saved user decision with a safe bounded reason and a sep
 
 test('handoff honors restrictive notes and requires evidence for positive recorded outcomes', async t => {
   const root = fixture(t, v7Repo({ stage: 'done' }));
+  git(root, 'tag', 'v1.0');
   const original = read(root, STATE);
   const replaceOutcome = (status, reason) => {
     write(root, STATE, original);

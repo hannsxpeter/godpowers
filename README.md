@@ -80,6 +80,13 @@ agent checks who can download it.
 For a small fix, the agent can go straight to the change and its tests.
 For a release, it checks that the evidence still matches your files.
 
+The lead session sends work to the planner, executor, reviewer and security
+auditor through your host. Each returns its result to the lead. A security
+fix goes back to the builder for tests, then through a fresh review and audit.
+Claude Code gives the planner, reviewer and auditor only Read, Grep and
+Glob in plan mode. The lead supplies diffs, relevant history and original
+check results for those roles. See the [four-role trial](docs/behavior-eval.md#four-role-trial).
+
 Claude Code and Codex share [project files](docs/reference.md#project-files)
 in `.godpowers/`. Commit that directory with your code. In a new session,
 ask “Catch me up” to see what landed and what still needs work.
@@ -89,7 +96,13 @@ ask “Catch me up” to see what landed and what still needs work.
 **Upgrading from 7.4?** [Rerun the installer](#install) before your next
 review. If you use the Claude Code plugin, update Godpowers through
 `/plugin` instead. Older skills that call `@7` omit the new required
-`--expect-tree` argument. Existing review records still work.
+`--expect-tree` argument.
+
+**Using this checkout?** The next release also requires a reviewer identity
+on review and audit passes and builder identities on review passes.
+The reviewer must use a different provider and model from every builder.
+Earlier records remain in history. Repeat any required review and audit
+with the [updated commands](docs/reference.md#recording-a-review).
 
 - **Reviews stay with the files that were reviewed.** A delayed pass can no
   longer cover an edit made while the reviewer was working. If you script
@@ -166,8 +179,9 @@ and `godpowers clean --dry-run`.
 
 ## Limits
 
-Godpowers records the check it runs. Reviewers and agents report review,
-security, and release outcomes themselves. Anyone who can rewrite the full
+Godpowers records the check it runs. The CLI compares the declared
+identities. It cannot authenticate the people or sessions behind them.
+Review, security and release outcomes are self-reported. Anyone who can rewrite the full
 ledger can also recompute its digests.
 
 The [published comparison](docs/behavior-eval.md#first-isolated-comparison)

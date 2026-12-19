@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const evidence = require('../lib/evidence');
-const { tempDir, v7Repo, write, read, run } = require('./helpers');
+const { agentFlags, tempDir, v7Repo, write, read, run } = require('./helpers');
 
 const ledger = '.godpowers/evidence.jsonl';
 const decisions = '.godpowers/DECISIONS.md';
@@ -46,7 +46,7 @@ test('repetition needs distinct review IDs and exact scope and observation acros
   assert.deepEqual(JSON.parse((await cli([...report, '--json'])).out), { corrections: [] });
   const tree = await cli(['fingerprint']);
   assert.equal(tree.code, 0, tree.err);
-  const pass = await cli(['record', 'review', '--pass', '--expect-tree', tree.out.trim(), '--summary', 'reviewed', '--correction', 'a: use a gate', '--correction', 'z: handle missing values', '--correction', 'other: handle missing values', '--dismiss', 'other: keep the scope']);
+  const pass = await cli(['record', 'review', '--pass', '--expect-tree', tree.out.trim(), ...agentFlags('review'), '--summary', 'reviewed', '--correction', 'a: use a gate', '--correction', 'z: handle missing values', '--correction', 'other: handle missing values', '--dismiss', 'other: keep the scope']);
   assert.equal(pass.code, 0, pass.err);
 
   const before = [read(root, ledger), read(root, decisions), read(root, '.godpowers/STATE.md')];

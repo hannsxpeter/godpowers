@@ -5,7 +5,7 @@ const path = require('path');
 
 const evidence = require('../lib/evidence');
 const gitTools = require('../lib/git');
-const { tempDir, write, read, v7Repo } = require('./helpers');
+const { agentRoles, tempDir, write, read, v7Repo } = require('./helpers');
 
 const ledger = root => path.join(root, '.godpowers', 'evidence.jsonl');
 
@@ -130,8 +130,8 @@ test('statusFor uses the latest record per kind for the tree', async () => {
   const tree = gitTools.treeFingerprint(root);
   assert.equal(evidence.statusFor([], tree).check, 'none');
   await evidence.verify(root, 'node -e "0"');
-  evidence.attest(root, 'review', { pass: true, summary: 'ok', expectTree: tree });
-  evidence.attest(root, 'harden', { pass: true, summary: 'ok', expectTree: tree });
+  evidence.attest(root, 'review', { ...agentRoles('review'), pass: true, summary: 'ok', expectTree: tree });
+  evidence.attest(root, 'harden', { ...agentRoles('harden'), pass: true, summary: 'ok', expectTree: tree });
   let status = evidence.statusFor(evidence.readAll(root).records, tree);
   assert.deepEqual([status.check, status.review, status.harden, status.ship], ['pass', 'pass', 'pass', 'none']);
   await evidence.verify(root, 'node -e "process.exit(1)"');
@@ -271,7 +271,7 @@ test('redact masks Basic credentials, Google API keys, and quoted secret values 
 });
 
 test('reviewHistory counts rounds after the last passing review', () => {
-  const review = verdict => ({ kind: 'review', verdict });
+  const review = verdict => ({ kind: 'review', verdict, ...agentRoles('review'), roleVersion: 1 });
   assert.deepEqual(evidence.reviewHistory([]), { lastPass: null, rounds: [], failedSinceLastPass: 0 });
   const records = [review('fail'), review('pass'), { kind: 'harden', verdict: 'fail' }, review('fail'), review('fail')];
   const history = evidence.reviewHistory(records);
@@ -295,7 +295,7 @@ test('attest stores the head commit, and dismissals only for reviews', () => {
   assert.equal(record.dismissed[0], 'a: fine');
   assert.equal(record.dismissed[1].length, 300);
   assert.match(record.dismissed[2], /\[redacted\]/);
-  const pass = evidence.attest(root, 'review', { pass: true, summary: 'ok', dismissed: ['', ' '], expectTree: record.tree });
+  const pass = evidence.attest(root, 'review', { ...agentRoles('review'), pass: true, summary: 'ok', dismissed: ['', ' '], expectTree: record.tree });
   assert.equal(pass.dismissed, undefined);
   assert.throws(() => evidence.attest(root, 'harden', { pass: true, summary: 'ok', dismissed: ['a: b'] }), /--dismiss only applies to record review/);
   assert.equal(evidence.attest(root, 'ship', { pass: true, summary: 'ok' }).dismissed, undefined);
@@ -307,7 +307,7 @@ test('attest stores a null head outside git and before the first commit', () => 
   assert.equal(gitTools.headCommit(plain), null);
   const empty = tempDir();
   gitTools.git(empty, ['init', '-q']);
-  assert.equal(evidence.attest(empty, 'review', { pass: true, summary: 'ok', expectTree: gitTools.treeFingerprint(empty) }).head, null);
+  assert.equal(evidence.attest(empty, 'review', { ...agentRoles('review'), pass: true, summary: 'ok', expectTree: gitTools.treeFingerprint(empty) }).head, null);
 });
 
 test('attest checks the tree before locking and stays bound when the worktree changes during the ledger read', t => {
@@ -330,7 +330,7 @@ test('attest checks the tree before locking and stays bound when the worktree ch
     }
     return readFile(file, ...args);
   });
-  const record = evidence.attest(root, 'review', { pass: true, summary: 'clean', expectTree });
+  const record = evidence.attest(root, 'review', { ...agentRoles('review'), pass: true, summary: 'clean', expectTree });
   assert.equal(changed, true);
   assert.equal(capture.mock.callCount(), 1);
   assert.equal(fs.existsSync(lock), false);
@@ -351,7 +351,7 @@ test('attest keeps a pass on the captured tree when the worktree changes after v
     write(root, 'src/app.js', 'changed after validation');
     return current;
   });
-  const record = evidence.attest(root, 'harden', { pass: true, summary: 'clean', expectTree });
+  const record = evidence.attest(root, 'harden', { ...agentRoles('harden'), pass: true, summary: 'clean', expectTree });
   assert.equal(capture.mock.callCount(), 1);
   assert.equal(record.tree, expectTree);
   const { records } = evidence.readAll(root);
@@ -365,7 +365,7 @@ test('attest refuses a pass when Git cannot fingerprint the worktree at record t
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const expectTree = gitTools.treeFingerprint(root);
   t.mock.method(gitTools, 'treeFingerprint', () => null);
-  assert.throws(() => evidence.attest(root, 'harden', { pass: true, summary: 'clean', expectTree }), /could not fingerprint the Git worktree/);
+  assert.throws(() => evidence.attest(root, 'harden', { ...agentRoles('harden'), pass: true, summary: 'clean', expectTree }), /could not fingerprint the Git worktree/);
   assert.equal(fs.readFileSync(ledger(root), 'utf8'), '');
 });
 
@@ -375,7 +375,7 @@ test('records carry no code field, and a review matches only the exact tree', as
   const { record } = await evidence.verify(root, 'node -e "0"');
   assert.equal('code' in record, false);
   assert.equal('code' in evidence.waive(root, 'no harness'), false);
-  const review = evidence.attest(root, 'review', { pass: true, summary: 'ok', expectTree: before });
+  const review = evidence.attest(root, 'review', { ...agentRoles('review'), pass: true, summary: 'ok', expectTree: before });
   assert.equal('code' in review, false);
   assert.equal(review.tree, before);
 
@@ -388,12 +388,32 @@ test('records carry no code field, and a review matches only the exact tree', as
   assert.equal(evidence.statusFor(records, before).review, 'pass');
 });
 
-test('a record that still has a code field (written by a 7.1 pre-release) is matched on its tree only', () => {
+// check-tests: allow renamed from a record that still has a code field (written by a 7.1 pre-release) is matched on its tree only
+test('a legacy code field does not substitute for a tree or for reported role identities', () => {
   const old = { kind: 'review', tree: 'aaa', code: 'ccc', fp: 1, verdict: 'pass', time: 't', id: 'x' };
-  assert.equal(evidence.statusFor([old], 'aaa').review, 'pass');
-  assert.equal(evidence.statusFor([old], 'bbb', { code: 'ccc' }).review, 'none', 'the same code on another tree does not match');
-  const newer = { ...old, fp: 2 };
+  assert.equal(evidence.statusFor([old], 'aaa').review, 'none');
+  const identified = { ...old, ...agentRoles('review'), roleVersion: 1 };
+  assert.equal(evidence.statusFor([identified], 'aaa').review, 'pass');
+  assert.equal(evidence.statusFor([identified], 'bbb', { code: 'ccc' }).review, 'none', 'the same code on another tree does not match');
+  const newer = { ...identified, fp: 2 };
   assert.equal(evidence.statusFor([newer], 'aaa').review, 'none', 'a newer fingerprint version is ignored');
+});
+
+test('an ineligible security pass preserves a failure and cannot keep a previous pass', () => {
+  const old = { kind: 'harden', tree: 'aaa', fp: evidence.FP_VERSION, verdict: 'pass', reviewer: 'legacy auditor' };
+  const failed = { ...old, verdict: 'fail' };
+  const passed = { ...old, ...agentRoles('harden'), roleVersion: 1 };
+  const status = (...records) => evidence.statusFor(records, old.tree);
+
+  const blocked = status(failed, old);
+  assert.equal(blocked.harden, 'fail');
+  assert.equal(blocked.last.harden, failed);
+  const recovered = status(failed, old, passed);
+  assert.equal(recovered.harden, 'pass');
+  assert.equal(recovered.last.harden, passed);
+  const invalidated = status(failed, old, passed, old);
+  assert.equal(invalidated.harden, 'none');
+  assert.equal(invalidated.last.harden, null);
 });
 
 test('records are not bound to a code fingerprint outside git either', async () => {

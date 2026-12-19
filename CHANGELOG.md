@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Review passes now require `--builder` for each distinct builder and
+  `--reviewer` for an independent reviewer. Audit passes require the auditor's
+  `--reviewer` value. Update scripts and installed skills together. Previous
+  passes remain visible in history and need a fresh round to satisfy a gate.
+- Delegating skills name their default specialists and check host presets.
+  Codex limits write access to the executor. Claude Code gives the planner,
+  reviewer and auditor only Read, Grep and Glob. The lead supplies the
+  original command output for those roles.
+- A failed security audit on the current code now blocks shipping at every
+  risk tier. Low and normal risk still allow changes without an audit.
+- A security fix returns to the builder, reviewer and auditor. A handoff can
+  flag missing review or security evidence against the same `--base` as the
+  ship gate. A new offline test exercises this flow across both host installs.
+- `status --base <ref>` now exits 2 unless you also pass `--handoff`.
+  Earlier versions silently ignored the comparison base.
+
 ## [7.5.4] - 2026-12-18
 
 ### Fixed

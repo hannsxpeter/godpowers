@@ -226,8 +226,9 @@ test('OpenCode binds migration and native ownership to the original role and pat
   const opts = sandbox(t);
   const legacy = path.join(opts.home, '.opencode');
   const profile = path.join(opts.home, '.config/opencode');
-  const executor = read(SRC, 'agents/god-executor.md');
-  const review = read(SRC, 'agents/god-reviewer.md');
+  // Match the exact flat files the last legacy release shipped, even as the current roles evolve.
+  const executor = read(SRC, 'test/fixtures/opencode-7.5.1/god-executor.txt');
+  const review = read(SRC, 'test/fixtures/opencode-7.5.1/god-reviewer.txt');
   write(legacy, 'agents/god-executor.md', executor);
   write(legacy, 'agents/god-planner.md', review);
   const newerSources = path.join(opts.root, 'sources');

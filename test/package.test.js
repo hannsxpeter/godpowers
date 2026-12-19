@@ -26,6 +26,7 @@ test('god-status routes ordinary catch-up requests to read-only triage', () => {
   const { data, body } = frontmatter.parse(readText('skills/god-status/SKILL.md'));
   assert.match(data.description, /\bcatch up\b/i);
   assert.match(data.description, /\bcatch me up\b/i);
+  assert.match(body, /status --handoff[^\n]*--base "<base>"[^\n]*comparison ref/i);
   assert.match(body, /outcome.*reason.*source/i);
   assert.match(body, /continue, revise, or retire/i);
   assert.match(body, /read-only[^.]*\bT3\b/i);
@@ -40,6 +41,67 @@ test('review skills retain the printed fingerprint for recording in a separate s
     assert.match(body.slice(capture, record), /save the printed hash in the .*brief/i, kind);
     assert.match(body.slice(record), /start a new round if the hash is lost or the worktree changed/i, kind);
   }
+});
+
+test('each collaborative stage names its default specialist and honors local policy', () => {
+  for (const [stage, specialist] of Object.entries({
+    plan: 'god-planner',
+    build: 'god-executor',
+    review: 'god-reviewer',
+    harden: 'god-security-auditor'
+  })) {
+    const skill = readText(`skills/god-${stage}/SKILL.md`);
+    assert.match(skill, new RegExp(`\\b${specialist}\\b`), stage);
+    assert.match(skill, /project policy/i, stage);
+    assert.match(skill, /fallback/i, stage);
+  }
+
+  const shared = readText('skills/godpowers/SKILL.md');
+  assert.match(shared, /preset[^.]*model[^.]*effort[^.]*read-only/i);
+  assert.match(shared, /lead[^.]*records[^.]*evidence/i);
+});
+
+test('review and hardening pass examples require participant provenance', () => {
+  const review = readText('skills/god-review/SKILL.md');
+  assert.match(review, /provider different from every builder/i);
+  assert.match(review, /record review --pass[^\n`]*--builder "<provider\/model\/effort>"[^\n`]*--reviewer "<provider\/model\/effort>"/);
+  assert.match(review, /repeat `--builder` for each distinct builder provider\/model\/effort/i);
+  assert.doesNotMatch(review, /omit `--reviewer`/i);
+
+  const harden = readText('skills/god-harden/SKILL.md');
+  assert.match(harden, /auditor independence from builders before dispatch/i);
+  assert.match(harden, /record harden --pass[^\n`]*--reviewer "<provider\/model\/effort>"/);
+  assert.doesNotMatch(harden, /--reviewer[^\n]*if delegated/i);
+});
+
+test('the lead checks CLI compatibility before recording review or audit passes', () => {
+  const shared = readText('skills/godpowers/SKILL.md');
+  assert.match(shared, /before any review or audit PASS[^.]*lead[^.]*same CLI[^.]*help[^.]*`--builder`/i);
+  assert.match(shared, /if absent[^.]*stop[^.]*update the CLI[^.]*before recording/i);
+});
+
+for (const agent of ['god-reviewer', 'god-security-auditor']) {
+  test(`${agent} requests original output for checks blocked by permissions`, () => {
+    const { body } = frontmatter.parse(readText(`agents/${agent}.md`));
+    assert.match(body, /permissions block a check[^.]*lead[^.]*original output/i);
+    assert.match(body, /report any unverifiable gaps/i);
+    assert.match(body, /never change permissions/i);
+  });
+}
+
+test('stages use a shared risk base and hardening fixes require renewed checks and review', () => {
+  const shared = readText('skills/godpowers/SKILL.md');
+  assert.match(shared, /same .*base.*for .*risk.*review.*gate/i);
+  assert.match(shared, /misses a trust boundary[^.]*`risk:`[^.]*matching/i);
+  assert.match(shared, /low[^.]*check[^.]*normal[^.]*review[^.]*high[^.]*security/i);
+  for (const stage of ['god', 'god-review', 'god-harden', 'god-ship']) {
+    assert.match(readText(`skills/${stage}/SKILL.md`), /same [^;\n.]*base/i, stage);
+  }
+
+  const harden = readText('skills/god-harden/SKILL.md');
+  assert.match(harden, /same builder[^\n]*regression tests[^\n]*verify[^\n]*\/god-review[^\n]*fresh fingerprint/i);
+  assert.match(harden, /current[^.]*passes[^.]*stage/i);
+  assert.doesNotMatch(readText('skills/god-review/SKILL.md'), /trust boundary, or the user asked to ship/i);
 });
 
 test('every agent has a name, description, and tools, and skills only reference shipped agents and commands', () => {
