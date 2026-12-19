@@ -399,6 +399,23 @@ test('a legacy code field does not substitute for a tree or for reported role id
   assert.equal(evidence.statusFor([newer], 'aaa').review, 'none', 'a newer fingerprint version is ignored');
 });
 
+test('an ineligible security pass preserves a failure and cannot keep a previous pass', () => {
+  const old = { kind: 'harden', tree: 'aaa', fp: evidence.FP_VERSION, verdict: 'pass', reviewer: 'legacy auditor' };
+  const failed = { ...old, verdict: 'fail' };
+  const passed = { ...old, ...agentRoles('harden'), roleVersion: 1 };
+  const status = (...records) => evidence.statusFor(records, old.tree);
+
+  const blocked = status(failed, old);
+  assert.equal(blocked.harden, 'fail');
+  assert.equal(blocked.last.harden, failed);
+  const recovered = status(failed, old, passed);
+  assert.equal(recovered.harden, 'pass');
+  assert.equal(recovered.last.harden, passed);
+  const invalidated = status(failed, old, passed, old);
+  assert.equal(invalidated.harden, 'none');
+  assert.equal(invalidated.last.harden, null);
+});
+
 test('records are not bound to a code fingerprint outside git either', async () => {
   const root = tempDir();
   write(root, '.godpowers/STATE.md', 'x');

@@ -147,3 +147,9 @@ Why: Reviewers must name verification gaps and retain read-only permissions. The
 Context: A legacy or malformed pass could clear the warning after three unsuccessful reviews even when the ship gate rejected the record.
 Decision: Count rounds only from a pass with eligible participant declarations. Preserve the original ledger and historical statistics. Refuse known routing services as providers and compare model names without separator differences.
 Why: The host can inspect the selected provider and model, including the auditor's independence. The CLI can check only the supplied declarations. The final package is 351860 bytes under the 344 KiB budget.
+
+## 2026-12-18: Block failed audits and separate inspection from execution
+Context: The normal-risk gate warned about a failed audit while handoff blocked. A Claude process in plan mode used Bash to write a fixed temporary path.
+Decision: A failed audit on the current fingerprint blocks all tiers. Optional audits remain optional when absent. Limit Claude inspection roles to Read, Grep and Glob. The lead supplies the exact diff, history, command output and any requested probes.
+Why: Plan mode alone allowed shell writes. Tool allowlists remove that capability while preserving independent review of the code and evidence.
+Compatibility: An older client can record a security pass without an auditor. Ignore that pass when the same code has a failed audit. A new fingerprint needs its own evidence under the existing risk rules.

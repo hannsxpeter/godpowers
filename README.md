@@ -83,7 +83,9 @@ For a release, it checks that the evidence still matches your files.
 The lead session sends work to the planner, executor, reviewer and security
 auditor through your host. Each returns its result to the lead. A security
 fix goes back to the builder for tests, then through a fresh review and audit.
-See the [four-role trial](docs/behavior-eval.md#four-role-trial).
+Claude Code gives the planner, reviewer and auditor only Read, Grep and
+Glob in plan mode. The lead supplies diffs, relevant history and original
+check results for those roles. See the [four-role trial](docs/behavior-eval.md#four-role-trial).
 
 Claude Code and Codex share [project files](docs/reference.md#project-files)
 in `.godpowers/`. Commit that directory with your code. In a new session,

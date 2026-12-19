@@ -703,6 +703,45 @@ test('the tiered ship gate through the CLI: tier, --base, JSON, and a refused re
   assert.match(refused.err, /cannot start with "-"/);
 });
 
+test('a failed security audit blocks low-risk shipping on its tree through the CLI', async () => {
+  const root = v7Repo();
+  git(root, 'tag', 'v1.0.0');
+  git(root, 'commit', '-q', '--allow-empty', '-m', 'after the release');
+  write(root, 'README.md', 'docs only');
+  const check = ['verify', 'node -e "process.exit(0)"'];
+  const cwd = { cwd: root };
+  const failure = ['record', 'harden', '--fail', '--summary', 'found something'];
+  assert.equal((await run(check, cwd)).code, 0);
+  const tree = gitTools.treeFingerprint(root);
+  assert.equal((await run(['gate', 'ship'], cwd)).code, 0);
+  assert.equal((await run(failure, cwd)).code, 0);
+
+  const blocked = await run(['gate', 'ship'], cwd);
+  assert.equal(blocked.code, 1, blocked.out);
+  assert.match(blocked.out, /x harden\s+Security hardening failed on the current code\..*\/god-harden/);
+  assert.match(blocked.out, /Ship gate: BLOCKED/);
+  const result = await run(['gate', 'ship', '--json'], cwd);
+  assert.equal(result.code, 1);
+  const json = JSON.parse(result.out);
+  assert.equal(json.ok, false);
+  assert.equal(json.tier, 'low');
+  assert.equal(json.tree, tree);
+  const harden = json.checks.find(c => c.name === 'harden');
+  assert.equal(harden.severity, 'error');
+  const status = JSON.parse((await run(['status', '--handoff', '--json'], cwd)).out);
+  assert.equal(status.outcome.status, 'blocked');
+  assert.ok(harden.detail.startsWith(status.outcome.reason));
+
+  assert.equal((await run(['record', 'harden', '--pass', '--summary', 'fixed', '--expect-tree', tree, ...agentFlags('harden')], cwd)).code, 0);
+  assert.equal((await run(['gate', 'ship'], cwd)).code, 0, 'a fresh pass clears the failure');
+  assert.equal((await run(failure, cwd)).code, 0);
+  write(root, 'README.md', 'different docs');
+  assert.equal((await run(check, cwd)).code, 0);
+  const updated = await run(['gate', 'ship', '--json'], cwd);
+  assert.equal(updated.code, 0, 'an old failure does not apply to the new tree');
+  assert.notEqual(JSON.parse(updated.out).tree, tree);
+});
+
 test('reviews, status, stats, and the reuse message survive ledger fields that cannot be turned into text', async () => {
   const root = v7Repo();
   const odd = { toString: null };

@@ -216,7 +216,9 @@ Other commands are recorded but do not count.
 - **Ship gate.** `godpowers gate ship` scales with the risk of the change
   since the latest `v*` tag (or `--base <ref>`). Low risk needs a passing
   check. Normal risk also needs a passing review record. High risk also needs
-  a passing security record. With no tag and no `--base` there is nothing to
+  a passing security record. A failed security audit on the current code blocks
+  shipping at every risk tier. Address the findings and run `/god-harden`
+  again. With no tag and no `--base` there is nothing to
   compare, so the tier is high. An open critical risk always blocks, and
   `tests` findings show as a warning, as does base drift: when the branch you
   will merge into (`--onto`, default `origin/HEAD`, else `main`) changed files

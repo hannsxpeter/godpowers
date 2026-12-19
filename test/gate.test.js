@@ -342,25 +342,52 @@ test('high risk needs a check, a review, and a security record', async () => {
   assert.equal(gate.shipGate(root).tier, 'high');
 });
 
-test('a record the tier does not require still warns when it failed on this code', async () => {
-  const root = releasedRepo();
-  write(root, 'src/app.js', 'module.exports = 2;\n');
-  await runCheck(root);
-  passAttestation(root, 'review', 'clean');
-  evidence.attest(root, 'harden', { pass: false, summary: 'found something' });
-  let result = gate.shipGate(root);
-  assert.equal(result.ok, true, 'normal risk does not require a security record');
-  assert.equal(byName(result).harden.severity, 'warning');
-  assert.equal(byName(result).harden.ok, false);
-  assert.match(byName(result).harden.detail, /the last security record failed on the current code \(not required for a normal-risk change\)/);
-  passAttestation(root, 'harden', 'fixed');
-  assert.equal(byName(gate.shipGate(root)).harden.severity, 'ok');
+for (const [tier, file] of [
+  ['low', 'README.md'],
+  ['normal', 'src/app.js'],
+  ['high', 'src/auth/token.js']
+]) {
+  test(`a failed security audit blocks a ${tier}-risk ship gate until it passes again`, async () => {
+    const root = releasedRepo();
+    write(root, file, 'changed\n');
+    await runCheck(root);
+    if (tier !== 'low') passAttestation(root, 'review', 'clean');
+    if (tier === 'high') passAttestation(root, 'harden', 'clean');
+    const before = gate.shipGate(root);
+    assert.equal(before.tier, tier);
+    assert.equal(before.ok, true);
 
+    evidence.attest(root, 'harden', { pass: false, summary: 'found something' });
+    const failed = gate.shipGate(root);
+    assert.equal(failed.tree, before.tree);
+    assert.equal(failed.ok, false, 'the current audit failed');
+    assert.deepEqual(byName(failed).harden, {
+      name: 'harden',
+      ok: false,
+      detail: 'Security hardening failed on the current code. Fix the findings and rerun /god-harden.',
+      severity: 'error'
+    });
+
+    evidence.append(root, { kind: 'harden', verdict: 'pass', tree: before.tree, reviewer: 'legacy auditor' });
+    const afterLegacy = gate.shipGate(root);
+    assert.equal(afterLegacy.ok, false, 'an ineligible audit pass cannot clear a failure');
+    assert.deepEqual(byName(afterLegacy).harden, byName(failed).harden);
+
+    passAttestation(root, 'harden', 'fixed');
+    const recovered = gate.shipGate(root);
+    assert.equal(recovered.tree, before.tree);
+    assert.equal(recovered.ok, true);
+    assert.equal(byName(recovered).harden.severity, 'ok');
+  });
+}
+
+// check-tests: allow renamed from a record the tier does not require still warns when it failed on this code
+test('a failed review for a low-risk change still warns', async () => {
   const docsOnly = releasedRepo();
   write(docsOnly, 'README.md', 'docs');
   await runCheck(docsOnly);
   evidence.attest(docsOnly, 'review', { pass: false, summary: 'nit' });
-  result = gate.shipGate(docsOnly);
+  const result = gate.shipGate(docsOnly);
   assert.equal(result.ok, true);
   assert.match(byName(result).review.detail, /the last review failed on the current code \(not required for a low-risk change\)/);
   assert.equal(byName(result).review.severity, 'warning');

@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
+const frontmatter = require('../lib/frontmatter');
 const install = require('../lib/install');
 const doctorTools = require('../lib/doctor');
 const { resolveRuntime } = require('../lib/runtimes');
@@ -85,6 +86,25 @@ test('Claude Code install writes skill directories, agents, runtime, and hooks, 
   assert.equal(settings.hooks.PreToolUse.length, 2);
   install.install('claude', { srcDir: SRC, base });
   assert.equal(ownCommands(json(base, '.claude/settings.json').hooks).length, 4, 'reinstalling does not duplicate hooks');
+});
+
+test('Claude Code installs read-only tool allowlists for planners, reviewers, and auditors', async t => {
+  const base = tempDir('gp-home-');
+  install.install('claude', { srcDir: SRC, base });
+  for (const name of AGENTS) {
+    await t.test(name, () => {
+      const { data, diagnostics } = frontmatter.parse(read(base, `.claude/agents/${name}.md`));
+      const tools = data.tools.split(',').map(tool => tool.trim()).sort();
+      assert.deepEqual(diagnostics, []);
+      if (name === 'god-executor') {
+        assert.deepEqual(tools, ['Bash', 'Edit', 'Glob', 'Grep', 'Read', 'Write']);
+        assert.equal(data.permissionMode, undefined);
+      } else {
+        assert.deepEqual(tools, ['Glob', 'Grep', 'Read']);
+        assert.equal(data.permissionMode, 'plan');
+      }
+    });
+  }
 });
 
 test('reinstall replaces the old Git filter without disturbing another Bash hook', () => {

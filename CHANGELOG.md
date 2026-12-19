@@ -14,7 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--reviewer` value. Update scripts and installed skills together. Previous
   passes remain visible in history and need a fresh round to satisfy a gate.
 - Delegating skills name their default specialists and check host presets.
-  The Codex installer limits write access to the executor.
+  Codex limits write access to the executor. Claude Code gives the planner,
+  reviewer and auditor only Read, Grep and Glob. The lead supplies the
+  original command output for those roles.
+- A failed security audit on the current code now blocks shipping at every
+  risk tier. Low and normal risk still allow changes without an audit.
 - A security fix returns to the builder, reviewer and auditor. A handoff can
   flag missing review or security evidence against the same `--base` as the
   ship gate. A new offline test exercises this flow across both host installs.
