@@ -3,7 +3,7 @@
 # Godpowers
 
 [![npm version](https://img.shields.io/npm/v/%40hxp-tools%2Fgodpowers?label=npm&labelColor=101722&color=69edb8)](https://www.npmjs.com/package/@hxp-tools/godpowers)
-[![Release 7.7.1](https://img.shields.io/badge/release-v7.7.1-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.7.1)
+[![Release 7.7.2](https://img.shields.io/badge/release-v7.7.2-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.7.2)
 [![T3 Code](https://img.shields.io/badge/T3_Code-Claude_%2B_Codex-f2ebdd?labelColor=101722)](#t3-code)
 [![CI on main](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f2ebdd?labelColor=101722)](LICENSE)

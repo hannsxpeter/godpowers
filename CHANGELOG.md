@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.7.2] - 2026-12-19
+
+### Fixed
+
+- Write en and em dashes as JSON escapes in Council review and audit ledger
+  entries, including deep rounds. The decoded review text, digests and prior
+  ledger history stay intact. The ledger size check counts the escaped bytes.
+
 ## [7.7.1] - 2026-12-19
 
 ### Changed

@@ -89,8 +89,12 @@ test('Council ledger lines escape typographic dashes without changing the record
   const records = [check, f.okay(f.recordArgs(earlier), earlier)];
   assert.match(read(f.root, file), /lines 1\u20136/);
   let review;
-  for (const [stage, mode] of [['review', 'council'], ['harden', 'deep']]) {
-    const round = f.open(stage, mode, `${stage}-1`, check, review);
+  const stagesByMode = [
+    ['review', 'council'], ['harden', 'council'],
+    ['review', 'deep'], ['harden', 'deep']
+  ];
+  for (const [stage, mode] of stagesByMode) {
+    const round = f.open(stage, mode, `${stage}-${mode}`, check, stage === 'harden' ? review : undefined);
     round.assessments[0].scope = ['Reviewed lines 7\u201311'];
     round.assessments[0].gaps = ['Original output supplied\u2014see check record'];
 

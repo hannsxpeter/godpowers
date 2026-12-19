@@ -123,8 +123,10 @@ ledger writers. It cannot freeze the filesystem during a review.
 
 Readers validate tracked rounds and their references to earlier checks
 and reviews in the same ledger. Broken references are integrity errors.
-The ledger limit is 16 MiB and each round is limited to 64 KiB. Writers
-wait up to one 30-second lease. A tracked submission rechecks its
+The 16 MiB ledger limit counts bytes as stored. Council and deep rounds
+store en and em dashes as JSON escapes. The 64 KiB limit for each round
+counts the JSON encoding of the decoded round. Writers wait up to one
+30-second lease. A tracked submission rechecks its
 prerequisites under the lock and verifies ownership before replacing the
 ledger by renaming a temporary file. Writers refuse to start the final
 write in the last second of the lease. Before rename the writer also

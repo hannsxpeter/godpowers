@@ -115,8 +115,8 @@ checks the result. The installer runs directly from source with Node.js 18
 or later.
 
 ```bash
-git clone --depth 1 --branch v7.7.1 https://github.com/hannsxpeter/godpowers.git godpowers-7.7.1
-cd godpowers-7.7.1
+git clone --depth 1 --branch v7.7.2 https://github.com/hannsxpeter/godpowers.git godpowers-7.7.2
+cd godpowers-7.7.2
 node bin/godpowers.js --version
 node bin/godpowers.js --claude --codex --global
 node bin/godpowers.js doctor
