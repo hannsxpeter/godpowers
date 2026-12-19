@@ -15,6 +15,7 @@ Match the plan to the work. If the request lists requirements, use only the goal
    - `## Non-goals`: out of scope.
    - `## Design`: relevant structure, data, interfaces and failure handling with real paths.
    - `## Slices`: ordered thin end-to-end slices, `- [ ] 1. (behavior|refactor) <slice>: <how it is verified>`. One concern per slice. Separate refactors from behavior and leave the project working after each slice.
+   - Optional `## Links` per `help --workflow`. Keep IDs stable. Preview impact with `status --handoff --proposed-path <file>` per path and brief the builder on gaps.
    - `## Open questions`: only those that change the plan, with a decision owner.
 3. Append lasting choices (stack, data model, external services, trade-offs) to DECISIONS.md as `## YYYY-MM-DD: <decision>` with one line each for Context, Decision and Why. Never edit old entries. Append a new decision to supersede one.
 4. Put known risks in STATE.md, set `stage: build`, and name the first slice under Next.

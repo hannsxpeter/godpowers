@@ -518,3 +518,58 @@ test('findReusable ignores malformed signatures and identities instead of throwi
   const swapped = signed({ ...unsigned, cmd: evidence.commandIdentity('npm run lint', { key: null }) });
   assert.equal(evidence.findReusable(ledgerOf(swapped), 't1', 'npm test', { key: KEY_A }), null, 'the identity must be this command');
 });
+
+test('a ledger writer waits through a slow round but stops after one lease', t => {
+  const root = tempDir();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const lock = write(root, '.godpowers/evidence.jsonl.lock', 'held');
+  const realTime = Date.now();
+  let now = realTime;
+  let waits = 0;
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(Atomics, 'wait', () => {
+    now += 6000;
+    if (++waits === 2) fs.unlinkSync(lock);
+  });
+  evidence.waive(root, 'the first writer finished');
+  assert.equal(evidence.readAll(root).records.length, 1);
+  fs.writeFileSync(lock, 'second writer');
+  t.mock.method(Atomics, 'wait', () => {
+    now += 6000;
+    fs.utimesSync(lock, new Date(now), new Date(now));
+    assert.ok(now < realTime + 60000, 'wait remains bounded');
+  });
+  assert.throws(() => evidence.waive(root, 'not recorded'), /ledger is locked/);
+  assert.equal(fs.readFileSync(lock, 'utf8'), 'second writer');
+  assert.equal(evidence.readAll(root).records.length, 1);
+});
+
+test('a writer near lease expiry refuses publication and frees its own lock', t => {
+  const root = tempDir();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  evidence.waive(root, 'original');
+  const file = ledger(root);
+  let now = Date.now();
+  let delay = 28999;
+  t.mock.method(Date, 'now', () => now);
+  const readFile = fs.readFileSync;
+  t.mock.method(fs, 'readFileSync', (name, ...args) => {
+    const data = readFile(name, ...args);
+    if (name === file && fs.existsSync(file + '.lock')) now += delay;
+    return data;
+  });
+  evidence.waive(root, 'before margin');
+  const original = fs.readFileSync(file);
+  delay = 29000;
+  assert.throws(() => evidence.waive(root, 'late'), /ledger lock near expiry/);
+  assert.deepEqual(fs.readFileSync(file), original);
+  assert.equal(fs.existsSync(file + '.lock'), false);
+  delay = 0;
+  evidence.waive(root, 'retry');
+  const { records, problems } = evidence.readAll(root);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(records.map(row => row.reason), ['original', 'before margin', 'retry']);
+  delay = 30000;
+  assert.throws(() => evidence.waive(root, 'expired'), /ledger lock expired or replaced/);
+  assert.deepEqual(evidence.readAll(root).records, records);
+});

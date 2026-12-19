@@ -52,6 +52,10 @@ Use the same base for `risk`, review, `verdict` and `gate ship`. Resolve the req
 - The commit hook blocks commits and known aliases while `npx -y @hxp-tools/godpowers@7 lint` reports errors in `.godpowers/` (including edits to past decisions).
 - Run `npx -y @hxp-tools/godpowers@7 gate ship` to check evidence even without releasing. Low risk needs a check pass, normal adds review, and high adds security (no base means high). A current failed security audit blocks shipping at every tier.
 
+## Resuming work
+
+The lead alone updates state, dispatches workers and records evidence. For linked work, recovery or an explicit Council, load `npx -y @hxp-tools/godpowers@7 help --workflow` on demand. Use the same CLI throughout. A missing protocol blocks tracked work. Never downgrade an explicit mode.
+
 ## Working style
 
 - Follow user and project policy before these role defaults. Handle small slices directly when allowed. Ship only when asked.

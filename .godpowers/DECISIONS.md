@@ -158,3 +158,31 @@ Compatibility: An older client can record a security pass without an auditor. Ig
 Context: As in 7.5.0, earlier scripts and skills that use the floating @7 CLI can omit required review arguments.
 Decision: Keep the 7.x project format and release line. Document the breaking script change and require users to update the CLI and skills together. Keep the gate closed when identities are missing.
 Why: The shared major-version install path serves existing projects. An older caller cannot safely attest a pass without identifying the participants. The release check compares npm with a clean tagged checkout because local file permissions can affect archive integrity.
+
+## 2026-12-19: Offer an explicit Council on review and audit
+Context: The November 9 decision excluded a standing review panel because it imposed a cost on every change. The user requested both optional modes with eight commands and four agents.
+Decision: Supersede only the Council exclusion. Use three isolated readings of the stage's existing role when requested. Keep delivery and all ledger writes with the lead. A requested round adds to the normal gate requirements.
+Why: An ordinary review still needs one independent reviewer. A Council can preserve dissent and verify a correction without changing the installed roles.
+
+```godpowers-decision
+{"id": "optional-council", "scope": "review/modes", "disposition": "accepted", "reason": "Fresh perspectives can identify dissent. Keep ordinary runs to one session."}
+```
+
+## 2026-12-19: Link project context to evidence without weakening verification
+Context: Project notes sit outside the repository fingerprint and can change between checking and recording.
+Decision: Keep requirement links advisory and bind them to the requirement text and scope. Keep project checks and passes bound to the exact code. Check repeatability in the existing package pipeline.
+Why: A plan edit cannot silently confer coverage. Release checks can compare local packages without changing the publishing runner.
+
+```godpowers-decision
+{"id": "linked-evidence", "scope": "workflow/coverage", "disposition": "accepted", "reason": "Plan edits must retire obsolete coverage even when the code fingerprint is unchanged."}
+```
+
+## 2026-12-19: Budget the optional workflow and its validators
+Context: The baseline used 352,243 of 352,256 unpacked bytes. The first integrated build used 439,592 and the bounded ledger read brought it to 440,450. The older cap failed as expected.
+Decision: Set the unpacked ceiling to 432 KiB (442,368 bytes). Require all runtime modules and the on-demand protocol in the manifest. Keep the 8,000-token prompt budget and zero production dependencies.
+Why: Most growth comes from local validation of links, decisions, evidence and both Councils. The eight skills share one protocol. Release tooling, tests and project data stay outside the package.
+
+## 2026-12-19: Use the same evidence limit for lint and shipping
+Context: An inspection over 16 MiB could fail while lint reported a clean ledger. The audit found that this gave the user conflicting advice.
+Decision: Accept the compatibility cost for oversized ledgers. Lint and delivery both require a readable regular file within 16 MiB. Give a recovery message. Keep project data and participant reports untrusted. Only the lead can verify inputs and authorize an action within the user's scope.
+Why: An unchecked ledger cannot support a pass. Preserve the full original, archive completed history, and keep unresolved findings, active rounds and prerequisite records together. Verify again and obtain fresh passes. Ordinary existing projects need no schema migration.

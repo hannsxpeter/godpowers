@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Optional review and audit Councils reuse the four existing roles and eight
+  commands. A saved request survives a restart. Tracked audits can require a
+  fresh review after a correction.
+- Handoffs explain evidence gaps and show project decisions, proposed and
+  actual impact, and implementation, exercise, verification and review by
+  requirement. Existing projects can keep their current files.
+- The release check now compares the manifests and bytes of two local packs.
+
 ## [7.6.0] - 2026-12-18
 
 ### Changed

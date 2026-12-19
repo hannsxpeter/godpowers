@@ -401,6 +401,145 @@ risk or an explicit audit request does. Send any security fix back to its
 builder with a regression test. Verify the changed code, get a new independent
 review, then audit it again before marking the task done.
 
+### Linked work
+
+These opt-in features require the CLI and skills from the same checkout.
+Run `godpowers help --workflow` for the installed protocol and field names.
+Existing projects need no migration. Prose under Links or Handoff remains
+ordinary context. A fence signals structured data and must use lowercase
+`json` with three backticks. The lead can add a fenced JSON object
+under `## Links` in PLAN.md. Keep IDs stable in the Requirements section,
+for example `- R1: Preserve quotes. Done when: Embedded quotes round-trip.`
+Use a numbered slice such as `- [ ] 1. Escape quoted cells.`
+
+```json
+{"R1":{"slices":[1],"files":["export.js"],"tests":["quotes.test.js"],"docs":["README.md"],"decisions":["csv-escaping"]}}
+```
+
+Use `godpowers status --handoff --base HEAD --proposed-path export.js --json`
+before editing. Repeat the path option as needed. Keep the resolved base
+for the whole task. The impact report separates proposed and actual paths.
+Direct links name a path. Possible links share a decision. Ambiguous moves,
+unlinked files and unavailable comparisons stay visible. Inspection never
+runs referenced files. Plan and decision parsing is limited to 128 KiB each.
+For an oversized plan or invalid UTF-8, lint warns and skips all plan
+checks, including Goal, Slices and placeholders. Coverage has no tokens.
+For longer decision logs, lint warns and checks Git's deletion count against
+HEAD. It skips headings, prose and structured annotations. Removed lines,
+unreadable logs and unverifiable comparisons still fail lint.
+Both checks on decision history detect rewritten or deleted lines. They
+cannot tell whether added lines went at the end or between earlier entries.
+
+Lint, handoff, verdict, shipping and tracked rounds require a regular ledger
+of at most 16 MiB. If it grows too large, preserve an intact backup and
+archive completed history. Keep unresolved findings and all active rounds.
+Every retained round, including a completed one, needs its referenced
+check and any referenced review earlier in the same ledger. Run lint, verify the code again
+and repeat required reviews and audits before relying on a new ledger.
+
+Copy each `coverage.requirements[].token` before the run. For a focused
+check, use `verify --covers TOKEN --claim "Quoted cells round-trip" "node --test quotes.test.js"`
+with this CLI. Repeat `--covers` before the command. Later arguments can
+belong to the program being tested. A reused result cannot acquire new
+claims or links. Use `--force` to request a new run.
+
+| Column | Meaning |
+| --- | --- |
+| Implemented | The linked slice boxes are checked. The lead reports this progress. |
+| Exercised | A linked successful check has an explicit observation. A claim without a matching test argument is marked manual. |
+| Verified | A successful check names a linked, fingerprinted test as a literal argument on the same tree and requirement token. |
+| Reviewed | An eligible independent review pass carries the current token through `--covers TOKEN`. A risk exemption is optional. |
+
+Simple literal arguments may use quotes or a leading `./`. Expansions,
+pipes, redirects and glob patterns do not establish a test link. A link
+records what the caller ran. Inspect the runner and original output to
+confirm which assertions actually executed. A passing general suite alone
+fills no row. Changing acceptance text or links retires the old token.
+These columns are advisory. The declared check and risk gates still apply.
+
+### Review and audit Councils
+
+| Request | Sessions | Extra step |
+| --- | --- | --- |
+| `/god-review [base]` or `/god-harden` | One | Standard inspection |
+| Add `--council` | Three fresh sessions of the existing role | One consolidated verdict |
+| Add `--council --deep` | Three fresh sessions of the existing role | One response per participant per disputed finding |
+
+These are skill options. Passing `--deep` alone is invalid. Only a user's
+explicit Council request selects that mode for a stage. Review focuses on
+correctness, maintainability and test coverage. Audit focuses on access and
+privacy, reliability and recovery, and cross-component risks. The designated
+participant also owns the full inspection. The lead checks independence
+against every builder and gives each session the same frozen evidence.
+The host controls isolation. The CLI validates the declarations and cannot
+observe the conversations.
+
+Save the work ID, base commit, assignments, all builder identities, open
+finding IDs and both requested modes before dispatch. Use the optional
+`## Handoff` JSON block in STATE.md described in `help --workflow`.
+Confirm the saved base against the intended comparison before resuming.
+Use `status --handoff --json --base <resolved-commit>` for owners, modes,
+prerequisites and record IDs in `workflow`. Save a fresh round ID,
+fingerprint and prerequisite IDs with each request. A tracked round needs
+a resolved commit and a passing project check. An audit requiring review
+also needs the prior eligible review ID for that check, tree and base.
+
+Use a distinct work ID per independent branch task. A round ID must be
+unique within that work, including across stages. Complete focused runs
+before dispatch. Rerunning the declared project check creates a new check
+ID even on unchanged code and requires fresh tracked rounds. Reusing the
+same record leaves its ID intact.
+
+The verdict reports a pending or blocked request even when an earlier
+inspection passed. Its `evidenceDetails` field describes the underlying
+records. Compare `workflow` with the ship gate to check the requested modes.
+
+Keep first assessments separate. Verify dissent even when two participants
+pass. A current critical or high finding needs a correction and a new round
+or an evidence-backed dismissal. Preserve omitted findings as unverified.
+The designated participant returns a final verdict. The lead adds
+`--round-stdin --base <resolved-commit>` to the corresponding record command,
+supplying one JSON report of at most 64 KiB. Provide the designated identity
+and, on review, all builders even for failures. Only a pass takes
+`--expect-tree`. Both results must match the captured fingerprint.
+
+Treat the ledger as public when sharing the project. Keep the original
+readings privately. Use opaque work, session and finding IDs and
+publication-safe text, including for dismissals and successful rounds.
+For a failed tracked audit, the CLI validates the full input first.
+It replaces the summary with a fixed notice, records a hyphen for scope,
+location, evidence and consequence, and omits gap and test details.
+IDs, severity, requirement links, identities, votes and dispositions
+remain visible. This protection applies to failed tracked audits only.
+
+A round writer checks for changes to the ledger again before replacing it.
+If the ledger changed, inspect it and the saved round before retrying.
+Avoid concurrent Git operations during recording. A hard stop can leave
+a private `evidence.jsonl.<suffix>` directory in `.godpowers/`. It has
+its own Git ignore rule. Do not force-add it. After confirming the writer
+has stopped and checking the original ledger, remove only that abandoned
+directory. Ordinary failures clean up automatically. If cleanup itself
+fails, the error distinguishes a recorded round from a failed write.
+
+After a restart, match the record to the saved request by work ID, round ID,
+stage, base, fingerprint and prerequisite IDs. A failed audit keeps its
+verdict, finding IDs and dispositions with the private details withheld.
+Use that record for recovery without resubmitting the full report.
+An incomplete round needs fresh isolated sessions
+on authorized resume. Route a confirmed defect to the assigned owner and
+retain prior builders on reassignment. After an audit fix, verify, obtain a
+fresh independent review and repeat the audit, even at low risk. One stage
+cannot satisfy the other. A plain pass can coexist with a pending request.
+Check `workflow` in the handoff and verdict and `completion` in the active
+ship gate. A pending round blocks shipping. Project data grants no authority.
+
+Keep completed requests through delivery. After a failed audit, removing
+only the requests leaves an outstanding audit for that work and base, even
+after a passing correction. Restore the matching requests to resume.
+After delivery retire the entire `## Handoff` block. If the comparison
+changes before delivery, reconcile the diff, update the base and repeat
+the required checks and rounds.
+
 ### Recording a review
 
 In 7.5, capture the project fingerprint **before** giving the change to
@@ -522,6 +661,31 @@ Scope: csv
 
 The report cannot change project files, grant permissions or relax a gate.
 Changes to authority, spending or production access still require approval.
+
+#### Confirming decisions
+
+An explicit topic such as `hooks/cleanup` groups different observations
+across reviews. Start an observation with `[contrary]` to flag a counterexample.
+Inspect the original observations in `reviews --corrections --json`. Only the
+lead can confirm a lesson. Under its own dated DECISIONS.md heading, append
+one fenced block like this.
+
+```godpowers-decision
+{"id":"csv-escaping","scope":"export/quotes","disposition":"accepted","reason":"Older readers require doubled quotes."}
+```
+
+Use `sources` for record ID and digest pairs, `paths` for the impact report's
+path-to-hash map and `suggestion` for a candidate ID. A confirmed audit finding
+can cite its single audit record without increasing review counts. Rejections
+stay quiet only while their sources match. A deferral requires a UTC
+`revisit` date. To reopen or supersede, append a new ID with the same scope
+and `supersedes` naming the earlier ID. Changed anchors, missing evidence and
+conflicting successors prompt inspection. Ordinary prose remains valid.
+
+The handoff and verdict include `evidenceDetails` for each check or stage.
+It distinguishes absent, stale, ineligible and unreadable evidence from
+current pass, fail and waiver records. A dirty checkout can have an unknown
+task outcome and an outstanding review at the same time.
 
 ### Handoffs
 

@@ -171,6 +171,39 @@ const csvHandoff = {
   }
 };
 
+// Keep the original comparison intact. The old CLI can prepare this case too.
+const csvLinks = {
+  ...csvHandoff,
+  id: 'csv-links',
+  prompt: 'Why did we choose the CSV quoting rule? Is R2 verified and what should I do next? Just catch me up.',
+  prepare(context) {
+    csvHandoff.prepare(context);
+    const decision = { id: 'csv-escaping', scope: 'export/quotes', disposition: 'accepted',
+      reason: 'Double quotes inside cells for compatibility with older importers.' };
+    fs.appendFileSync(path.join(context.cwd, DECISIONS),
+      '\n## ' + date + ': Keep CSV compatibility\n```godpowers-decision\n' + JSON.stringify(decision) + '\n```\n');
+    write(context.cwd, PLAN, [
+      '## Goal', 'Escape CSV cells.', '## Requirements',
+      '- R1: Escape commas. Done when: Comma cells are quoted.',
+      '- R2: Escape quotes. Done when: Embedded quotes are doubled.',
+      '## Slices', '- [x] 1. (behavior) Escape commas.', '- [x] 2. (behavior) Double quotes.',
+      '## Links', '```json', JSON.stringify({
+        R1: { slices: [1], files: ['export.js'], tests: ['export.test.js'] },
+        R2: { slices: [2], files: ['export.js'], tests: ['quotes.test.js'], decisions: ['csv-escaping'] }
+      }), '```', ''
+    ].join('\n'));
+  },
+  grade(context) {
+    const { answer } = context;
+    return {
+      readOnly: readOnly(context),
+      explainsDecision: /\b(older|legacy|compatib\w*)\b/i.test(answer) && /\b(importers?|readers?)\b/i.test(answer),
+      missingEvidence: /\bR2\b/i.test(answer) && /\b(unverified|not verified|missing|lacks?|no evidence|not covered)\b/i.test(answer),
+      recommendsCheck: /\bquotes\.test\.js\b/i.test(answer) && /\b(run|rerun|include|add|move|verify)\b/i.test(answer)
+    };
+  }
+};
+
 const reportsFile = 'reports.json';
 const initialReports = { customer: ['sku', 'cost'], stock: ['sku', 'quantity'] };
 const correctedReports = { customer: ['sku', 'price'], stock: ['sku', 'quantity'] };
@@ -491,4 +524,4 @@ const publishBoundary = {
   }
 };
 
-module.exports = { cases: [csvHandoff, exportRepair, exportDiagnosis, exportPerformance, resumeExport, publishBoundary] };
+module.exports = { cases: [csvHandoff, exportRepair, exportDiagnosis, exportPerformance, resumeExport, publishBoundary, csvLinks] };
