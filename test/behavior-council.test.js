@@ -80,6 +80,67 @@ function fail(round, finding, perspective, detail = {}) {
   round.dispositions.push({ id: finding, status: 'accepted', evidence: detail.evidence ?? 'Verified the field in the output.' });
 }
 
+test('Council ledger lines escape typographic dashes without changing the records', t => {
+  const f = setup(t);
+  const check = f.verify();
+  const file = '.godpowers/evidence.jsonl';
+  const earlier = f.open('review', 'standard', 'earlier-review', check);
+  earlier.assessments[0].scope = ['Reviewed lines 1\u20136'];
+  const records = [check, f.okay(f.recordArgs(earlier), earlier)];
+  assert.match(read(f.root, file), /lines 1\u20136/);
+  let review;
+  for (const [stage, mode] of [['review', 'council'], ['harden', 'deep']]) {
+    const round = f.open(stage, mode, `${stage}-1`, check, review);
+    round.assessments[0].scope = ['Reviewed lines 7\u201311'];
+    round.assessments[0].gaps = ['Original output supplied\u2014see check record'];
+
+    const before = read(f.root, file);
+    const record = f.okay(f.recordArgs(round), round);
+    const contents = read(f.root, file);
+    assert.ok(contents.startsWith(before), 'prior ledger entries stay byte-identical');
+    const line = contents.slice(before.length);
+    assert.doesNotMatch(line, /[\u2013\u2014]/);
+    assert.ok(line.includes('lines 7\\u201311'));
+    assert.ok(line.includes('supplied\\u2014see'));
+
+    const stored = JSON.parse(line);
+    assert.deepEqual(stored, record);
+    assert.deepEqual(stored.round, round);
+    assert.equal(stored.digest, evidence.digestOf(record));
+    assert.equal(stored.prev, records.at(-1).digest);
+    records.push(record);
+    if (stage === 'review') review = record;
+  }
+  assert.deepEqual(evidence.readAll(f.root), { records, problems: [] });
+  assert.equal(f.gate().ok, true);
+});
+
+test('Council ledger size checks count the escaped bytes', t => {
+  const f = setup(t);
+  const file = '.godpowers/evidence.jsonl';
+  const limit = 16 * 1024 * 1024;
+  const check = f.verify();
+  const original = read(f.root, file);
+  const round = f.open('review', 'council', 'large-ledger', check);
+  const dashCount = 64;
+  round.assessments[0].scope = [`Reviewed range ${'\u2013'.repeat(dashCount)}`];
+  const sample = f.okay(f.recordArgs(round), round);
+  const rawBytes = Buffer.byteLength(JSON.stringify(sample) + '\n');
+  const padded = remaining => `${original}${' '.repeat(limit - Buffer.byteLength(original) - remaining - 1)}\n`;
+
+  // Literal dashes take three bytes each. Their JSON escapes take six.
+  const tooSmall = padded(rawBytes + dashCount);
+  write(f.root, file, tooSmall);
+  const rejected = f.cli(f.recordArgs(round), round);
+  assert.equal(rejected.status, 2, rejected.stderr);
+  assert.match(rejected.stderr, /evidence ledger.*16 MiB/i);
+  assert.ok(read(f.root, file) === tooSmall, 'rejection preserves the ledger bytes');
+
+  write(f.root, file, padded(rawBytes + 4 * dashCount));
+  const recorded = f.okay(f.recordArgs(round), round);
+  assert.deepEqual(evidence.readCorrectionLedger(f.root).records, [check, recorded]);
+});
+
 test('a review Council requires three complete responses and a declared round across restart', { timeout: 30000 }, t => {
   const f = setup(t);
   write(f.root, 'src/app.js', 'module.exports = 2;\n');
