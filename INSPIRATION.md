@@ -22,9 +22,9 @@ dependency.
   base-drift rule from modernize and babysit-pr, now `gate ship --onto`;
   full-send and full-stop's unattended mode, question-tool rule, and handoff
   states, now in `/god`; skill descriptions written as triggers; and Codex
-  `agents/openai.yaml`, which installs next to each skill. Godpowers did not
-  adopt council (three reviewers per round), the pr-wait watcher (hosts watch
-  PRs), unattended merging, or the PR-comment and PR-filing skills.
+  `agents/openai.yaml`, which installs next to each skill. Godpowers 7.7
+  supports optional three-session review and audit Councils with saved
+  rounds and local evidence. [Council protocol](docs/reference.md#review-and-audit-councils).
 - **[tstack catch-up](https://github.com/t3dotgg/tstack/tree/main/skills/catch-up)**
   inspired the read-only check in `/god-status` for work that landed
   elsewhere or changed while the thread was idle.
@@ -39,6 +39,6 @@ A future copy of a substantial portion of an MIT-licensed source would need its
 copyright and permission notice. Godpowers itself is MIT licensed; see
 [LICENSE](LICENSE).
 
-The [stack comparison](docs/stack-comparison.md) traces the handoff and
-verification changes to tstack's takeover, pstack's playbooks, gstack's QA
-and mstack's skill tests.
+The [historical stack comparison](https://github.com/hannsxpeter/godpowers/blob/v7.7.0/docs/stack-comparison.md)
+traces the early handoff and verification changes to tstack's takeover,
+pstack's playbooks, gstack's QA and mstack's skill tests.

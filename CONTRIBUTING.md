@@ -49,16 +49,16 @@ needs the separate integrity check below.
 - **New commands and agents need a strong case.** Show what a current model
   gets wrong without it, ideally with an A/B run (`docs/ab-eval.md`). Adding a
   skill means a folder under `skills/` with a `SKILL.md`, a row in the README
-  powers table, and updates to `test/package.test.js` and `scripts/check-pack.js`.
+  command table, and updates to `test/package.test.js` and `scripts/check-pack.js`.
 - **No production dependencies.**
 - **Write plainly.** Short sentences, named actors, real file paths. No em
   dashes, en dashes, or emoji anywhere in the repository.
 
 ## Tests
 
-Tests use `node:test` and run against temporary git repositories and a
-temporary HOME, never your real configuration. Each module in `lib/` has a
-suite. Add a regression test with every fix.
+Tests use `node:test`. Fixtures that use Git or install host files run in
+temporary repositories and home directories. Add a regression test for a
+behavior fix.
 
 ## Commit messages
 
@@ -111,7 +111,10 @@ From a checkout of the release you want to verify, compare
 packed from a clean checkout using the publish job's Node and npm versions.
 Local file permissions can change the archive digest. Use a fresh checkout
 with the default file modes when comparing archives.
-Check the provenance link and test the public package in a fresh directory.
+Test the public package in a fresh directory with an empty npm cache.
+`npm audit signatures` verifies the registry signature and provenance.
+If the registry lists the version but the archive is still unavailable,
+retry the clean install before creating the GitHub release.
 
 ```bash
 (
@@ -121,31 +124,35 @@ Check the provenance link and test the public package in a fresh directory.
   npm view "@hxp-tools/godpowers@$version" version gitHead dist.integrity dist.attestations.url --json
   npm view @hxp-tools/godpowers@latest version --prefer-online
   dir=$(mktemp -d)
-  printf '%s\n' '{"name":"godpowers-smoke","private":true}' > "$dir/package.json"
-  npm install --prefix "$dir" --ignore-scripts --no-audit --no-fund "@hxp-tools/godpowers@$version"
-  installed=$("$dir/node_modules/.bin/godpowers" --version)
+  cd -P "$dir"
+  printf '%s\n' '{"name":"godpowers-smoke","private":true}' > package.json
+  npm install --cache "$PWD/.npm-cache" --ignore-scripts --no-audit --no-fund "@hxp-tools/godpowers@$version"
+  installed=$(./node_modules/.bin/godpowers --version)
   test "$installed" = "$version"
-  printf 'Verified Godpowers %s in %s\n' "$installed" "$dir"
+  npm audit signatures --cache "$PWD/.npm-cache"
+  printf 'Verified Godpowers %s in %s\n' "$installed" "$PWD"
 )
 ```
 
 ### Roll back global installations
 
-Back up settings, custom agents and hooks first. This example assumes all
-four hosts are installed. Keep only the flags for hosts you use. If you
-don't have the Codex runtime, use `npx -y @hxp-tools/godpowers@7.5.0`
-for the uninstall command. The example below rolls back from 7.5.0 to 7.4.4.
+Back up settings, custom agents and hooks first. Set `from` to the
+installed version and `to` to the release you want to restore. Keep only
+the flags for the hosts you use. This example rolls back from 7.7.0 to 7.6.0.
 
 ```bash
-node "$HOME/.codex/godpowers/bin/godpowers.js" --claude --codex --grok-build --antigravity --global --uninstall
-npx -y @hxp-tools/godpowers@7.4.4 --claude --codex --grok-build --antigravity --global
-npx -y @hxp-tools/godpowers@7.4.4 doctor
+from=7.7.0
+to=7.6.0
+npx -y "@hxp-tools/godpowers@$from" --claude --codex --grok-build --antigravity --global --uninstall
+npx -y "@hxp-tools/godpowers@$to" --claude --codex --grok-build --antigravity --global
+npx -y "@hxp-tools/godpowers@$to" doctor
 ```
 
 If you installed the npm CLI globally, also run
-`npm install -g --ignore-scripts @hxp-tools/godpowers@7.4.4`.
+`npm install -g --ignore-scripts "@hxp-tools/godpowers@$to"`.
 Restore any custom agent settings and recheck local hooks and CLI scripts.
-After rolling back, review and harden commands no longer check the captured fingerprint.
+Keep the CLI and installed skills on the same version. Council and linked
+work features require 7.7 or later.
 
 Keep published versions and tags intact. Release a fix as a new version.
 

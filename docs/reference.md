@@ -443,6 +443,12 @@ with this CLI. Repeat `--covers` before the command. Later arguments can
 belong to the program being tested. A reused result cannot acquire new
 claims or links. Use `--force` to request a new run.
 
+Keep the focused invocation distinct from the declared project check.
+For example, if the declared command is `node --test quotes.test.js`, use
+`node --test ./quotes.test.js` for the focused check with `--covers`.
+Coverage uses the newest run of each exact command on the current tree.
+A later run of the same command without `--covers` supersedes its link.
+
 | Column | Meaning |
 | --- | --- |
 | Implemented | The linked slice boxes are checked. The lead reports this progress. |

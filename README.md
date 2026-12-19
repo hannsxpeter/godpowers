@@ -126,16 +126,8 @@ and reports any remaining test gap.
 | `/god-ship` | Check release requirements, ship, and verify the result |
 | `/god-status` | Summarize progress, changes, and open risks without editing files |
 
-### Optional deeper review
-
-In this checkout, `/god-review --council` and `/god-harden --council`
-each request three independent sessions of the existing role. Add `--deep`
-for one exchange on disputes. Each stage defaults to one session. Request both to run review first.
-
-Preview affected decisions, tests and requirements with
-`node bin/godpowers.js status --handoff --proposed-path lib/status.js`.
-[Linked work and Councils](docs/reference.md#linked-work) require matching
-skills and CLI.
+See how to [request and resume Councils](docs/reference.md#review-and-audit-councils)
+and [preview affected requirements](docs/reference.md#linked-work).
 
 <details>
 <summary>Run checks from the terminal</summary>
@@ -174,5 +166,5 @@ The [published comparison](docs/behavior-eval.md#first-isolated-comparison)
 covers six small examples on an earlier version, outside production.
 
 [Reference](docs/reference.md) · [Architecture](ARCHITECTURE.md) ·
-[Workflow comparison](docs/stack-comparison.md) · [Contributing](CONTRIBUTING.md) ·
+[Behavioral evaluations](docs/behavior-eval.md) · [Contributing](CONTRIBUTING.md) ·
 [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Inspiration](INSPIRATION.md)

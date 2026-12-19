@@ -102,6 +102,21 @@ These measurements cover sequential first readings on one small fixture.
 They exclude consolidation and follow-up. They do not establish live host
 dispatch, recovery, deep exchange or an improvement in detection rates.
 
+### Live Godpowers 7.7.0 trial in Codex and Claude Code
+
+On December 19, 2026, two disposable Git fixtures exercised the installed
+7.7.0 runtimes. Codex planned and built one fixture and Claude Code planned
+and built the other. Each host reviewed and audited the other host's work.
+Each final Council returned three 10/10 readings. The planner's named test
+failed against the baseline and passed on the corrected code. Findings
+went back to the original executor role before verification and fresh review.
+
+Both runtimes rejected a review with two responses and an audit with the
+wrong review ID. Both blocked shipping after an edit made the evidence stale
+and passed the gate after the exact candidate was restored. One Claude Code
+audit reading timed out. A fresh Council finished on the same candidate.
+The trial used standard Council mode and local fixtures.
+
 ## Run a live comparison
 
 Use a trusted checkout with Node 18 or later, Git, tar and a Codex CLI

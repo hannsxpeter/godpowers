@@ -1,6 +1,6 @@
 # Godpowers implementation plan
 
-**Implemented and verified locally.** Baseline 7668216 includes the 7.6.0 handoffs, low-risk failed audit protection and the CSV handoff timing fix. The [previous plan](archive/v7.6.0/PLAN.md) is archived.
+**Delivered in PR #120 and released in 7.7.0.** Baseline 7668216 includes the 7.6.0 handoffs, low-risk failed audit protection and the CSV handoff timing fix. See the [previous plan](archive/v7.6.0/PLAN.md) and the [live 7.7.0 trial](../docs/behavior-eval.md#live-godpowers-770-trial-in-codex-and-claude-code).
 
 ## Goal
 

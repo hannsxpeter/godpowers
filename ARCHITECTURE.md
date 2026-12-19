@@ -133,11 +133,10 @@ staging directory ignores its contents in Git, even after interruption.
 Failed audit rounds retain structured outcomes with narrative withheld. This local advisory lock cannot
 protect against a process suspended between its last check and the write.
 
-Every record matches only the exact `tree`; there is no second, narrower
-fingerprint, so any edit, documentation included, makes a record stale (records
-do not carry a code fingerprint that could outlive an edit; a record that still
-has a `code` field, from a development build, is valid and the field is
-ignored). Attestations carry `head` (the HEAD commit, or null
+Every record matches the exact `tree`. Editing any file included in that
+fingerprint, including documentation, makes the record stale. Edits inside
+`.godpowers/` leave the fingerprint unchanged. A legacy `code` field is
+ignored. Attestations carry `head` (the HEAD commit, or null
 outside git). A review record may also carry `dismissed`: up to 20 findings of
 300 characters each, redacted, that the author chose not to fix. Review and
 harden passes carry `roleVersion: 1` and a `reviewer` identity. A review also
