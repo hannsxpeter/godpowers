@@ -19,7 +19,7 @@
     "coverage": "c8 --all --include=lib/**/*.js --check-coverage --lines 90 --branches 75 --reporter=text --reporter=text-summary node scripts/run-tests.js",
     "budget": "node bin/godpowers.js budget",
     "lint": "node scripts/check-text.js",
-    "pack:check": "node scripts/check-pack.js",
+    "pack:check": "node scripts/check-pack.js && node scripts/check-pack-reproducibility.js",
     "ab": "node scripts/ab-eval.js",
     "eval:behavior": "node scripts/behavior-eval.js",
     "release:check": "npm run lint && npm run coverage && npm run budget && npm run pack:check && npm audit --include=dev"

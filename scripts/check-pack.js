@@ -23,6 +23,8 @@ const required = [
   'lib/hooks.js',
   'lib/turn.js',
   'lib/install.js',
+  'lib/workflow.md',
+  ...['council', 'handoff', 'coverage-links', 'json-keys', 'impact', 'inspection', 'project-memory'].map(name => `lib/${name}.js`),
   'skills/godpowers/SKILL.md',
   ...['god', 'god-init', 'god-plan', 'god-build', 'god-review', 'god-harden', 'god-ship', 'god-status'].map(name => `skills/${name}/SKILL.md`),
   ...['godpowers', 'god', 'god-init', 'god-plan', 'god-build', 'god-review', 'god-harden', 'god-ship', 'god-status'].map(name => `skills/${name}/agents/openai.yaml`),
@@ -31,9 +33,8 @@ const required = [
 const forbidden = /^(test|scripts|docs|\.godpowers|\.github|\.claude-plugin|hooks|coverage)\//;
 const missing = required.filter(file => !files.includes(file));
 const extra = files.filter(file => forbidden.test(file));
-// Review identities and risk-aware handoffs bring the package to 343 KiB.
-// Allow about 1 KiB beyond that for the next package check.
-const maxBytes = 344 * 1024;
+// Linked evidence, Council validation and on-demand help use about 430 KiB.
+const maxBytes = 432 * 1024;
 const problems = [
   ...missing.map(file => `missing: ${file}`),
   ...extra.map(file => `should not ship: ${file}`),

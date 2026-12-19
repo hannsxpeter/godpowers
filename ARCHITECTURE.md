@@ -1,7 +1,7 @@
 # Architecture
 
 Godpowers 7 is a small Node.js CLI with no production dependencies, plus
-13 markdown files of instructions. The instructions tell the model what to do.
+eight commands, a shared skill and four roles. The instructions tell the model what to do.
 The CLI and the hooks check that it was done.
 
 ## Principles
@@ -54,6 +54,12 @@ from this branch.
 | `paths.js` | Project root discovery and the 6.x or 7.x layout check |
 | `frontmatter.js` | Flat YAML frontmatter parse and write |
 | `templates.js` | Starting content for STATE.md, PLAN.md, DECISIONS.md |
+| `json-keys.js` | Reject duplicate keys in structured project data |
+| `handoff.js`, `council.js` | Validate active work, assignments, prerequisite IDs, dispositions and round completion |
+| `inspection.js` | Explain evidence and outstanding requests using the same eligibility and completion rules as the ship gate |
+| `coverage-links.js` | Parse bounded PLAN.md links and match requirement tokens to checks and independent reviews |
+| `project-memory.js`, `impact.js` | Reconcile sourced decisions and trace proposed and changed paths to requirements |
+| `workflow.md` | Installed reference loaded only by `help --workflow` |
 | `state.js` | STATE.md sections, risk lines, validation, field updates |
 | `match.js` | Glob matching (case-insensitive, linear time, no regular expressions; a `**` inside a name expands to at most 64 alternatives), `usable` (is a glob wildcard-only, too long, or over the alternatives cap), and comma-separated list parsing for STATE.md settings |
 | `policy.js` | Shared constants and checks: the high-risk patterns, control characters in paths and printed text |

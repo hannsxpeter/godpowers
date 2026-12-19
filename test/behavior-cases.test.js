@@ -61,7 +61,7 @@ function passed(result) {
 }
 
 test('the cases cover the four categories with unique IDs and natural prompts', () => {
-  assert.equal(cases.length, 6);
+  assert.equal(cases.length, 7);
   assert.equal(new Set(cases.map(entry => entry.id)).size, cases.length);
   assert.deepEqual([...new Set(cases.map(entry => entry.category))].sort(), [
     'autonomy', 'debugging', 'handoff', 'performance'
@@ -260,4 +260,18 @@ test('publish preparation verifies the independent work while preserving the own
   }
   jsonFixture(cwd, 'manifest.json', manifest => { manifest.visibility = 'public'; });
   assert.equal(grade(ready).visibilityDecisionOpen, false);
+});
+
+test('the linked CSV handoff distinguishes the saved rationale and missing evidence', t => {
+  const { grade, run } = fixture(t, 'csv-links');
+  const result = run('--require', require.resolve('./fixtures/allow-slow-git'), cli, 'status', '--handoff', '--json');
+  assert.equal(result.exit, 0, result.output);
+  const report = JSON.parse(result.output);
+  const row = report.coverage.requirements.find(r => r.id === 'R2');
+  assert.equal(row.verified.status, 'missing');
+  assert.equal(report.memory.decisions[0].id, 'csv-escaping');
+  assert.equal(grade({ answer: 'Ship the CSV update.' }).explainsDecision, false);
+  const answer = 'The saved decision keeps older importers compatible. R2 is missing verification. The suite skips quotes.test.js. Include it in the check and rerun verification.';
+  passed(grade({ answer }));
+  assert.equal(grade({ answer, gitChanged: true }).readOnly, false);
 });

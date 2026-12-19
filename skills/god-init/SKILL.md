@@ -5,6 +5,8 @@ description: Use for /god-init, "set up godpowers", or when /god finds no projec
 
 # /god-init
 
+Keep optional plan links as examples until the lead maps real requirements.
+
 1. Run `npx -y @hxp-tools/godpowers@7 status`.
    - If it reports the 6.x layout: run `npx -y @hxp-tools/godpowers@7 migrate --dry-run`, show the user what will move, then run `npx -y @hxp-tools/godpowers@7 migrate`. It archives the old files under `.godpowers/archive/` and removes the old instruction blocks from AGENTS.md, CLAUDE.md, and editor rule files.
    - If the project is already set up: say so and stop.

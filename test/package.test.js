@@ -174,3 +174,20 @@ test('the README documents every command and the CLI', () => {
     assert.ok(readme.includes(`godpowers ${command}`) || readme.includes(`godpowers@7 ${command}`), command);
   }
 });
+
+test('both Council entry points use the same installed protocol and existing roles', async () => {
+  const result = await require('./helpers').run(['help', '--workflow'], { cwd: SRC });
+  assert.equal(result.code, 0, result.err);
+  for (const name of ['god-review', 'god-harden']) {
+    const text = readText('skills/' + name + '/SKILL.md');
+    assert.match(text, /--council/);
+    assert.match(text, /--deep/);
+    assert.match(text, /help --workflow/);
+  }
+  for (const field of ['--round-stdin', 'god-reviewer', 'god-security-auditor', 'checkId', 'reviewId', 'dispositions', 'prerequisites']) {
+    assert.ok(result.out.includes(field), field);
+  }
+  for (const name of ['god-planner', 'god-executor', 'god-reviewer', 'god-security-auditor']) {
+    assert.match(readText('agents/' + name + '.md'), /lead/i);
+  }
+});

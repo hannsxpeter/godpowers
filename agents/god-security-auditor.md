@@ -14,3 +14,5 @@ Run permitted checks directly. If permissions block a check, defensive probe, de
 3. Check controls on the real paths with focused defensive tests against a local build where possible. Scanner output alone does not clear a category.
 4. Verify the ecosystem dependency audit results and search the code and available git history evidence for committed secrets.
 5. Return findings as `severity (critical|high|medium|low): what, where, evidence, suggested fix`, then a table of the ten categories marked checked, finding, or not applicable. Include verification gaps, your verdict and actual provider/model/effort. Mark unknown values as unknown. The lead assigns fixes and records the verdict.
+
+In Council, assess your perspective independently. Cite affected requirements, tests and consequences. The designated auditor also covers the full audit. Report only to the lead.

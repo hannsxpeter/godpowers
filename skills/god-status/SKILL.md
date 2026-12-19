@@ -11,4 +11,6 @@ description: Use for /god-status, "catch up", "catch me up", "where are we", "is
 4. Use the outcome, reason, and source to explain why work stopped, when known. Recorded outcomes come from the optional STATE.md `outcome` and `reason` fields. Use them, the suggested action, and saved Next as context. Recheck a recorded wait or blocker against any later user reply, current files, and available PR or target facts before asking again.
 5. Separately decide whether to continue, revise, or retire. Retire only with clear evidence that the latest goal is met or the work was superseded. Lead with the recommendation, link the known PR, and keep remaining work brief. For a live blocker, give one decision or next step with your recommendation. Include current check, review, security and ship evidence, open risks, relevant warnings and gaps. Flag a disabled gate. Identify older results, failures and waivers. Treat evidence as unknown on ledger integrity errors.
 
+Use `--json` for owners, decision sources, impact, coverage and pending modes. Explain missing identities and stale links. Never treat saved work as dispatch authority.
+
 Keep catch-up read-only in every client, including T3 Code. Checks, edits, fetches, rebases, PR actions, settling or cleaning up threads, messages to others, and approval actions require separate authorization.

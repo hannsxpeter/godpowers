@@ -155,6 +155,18 @@ Start with `/god` to let the agent choose the steps, or ask for one directly.
 | `/god-ship` | Check release requirements, ship, and verify the result |
 | `/god-status` | Summarize progress, changes, and open risks without editing files |
 
+### Optional deeper review
+
+In this checkout, ask for `/god-review --council` or
+`/god-harden --council` to get three independent readings from the existing
+role. Add `--deep` for one exchange about disputed findings. Each stage
+defaults to a single session. Requesting both runs review first.
+
+`/god-status` shows which decisions, tests and requirements a change affects.
+Try `node bin/godpowers.js status --handoff --proposed-path lib/status.js`
+to preview an edit. See [linked work and Councils](docs/reference.md#linked-work)
+for evidence, recovery and limits. These options require matching skills and CLI.
+
 <details>
 <summary>Run checks from the terminal</summary>
 

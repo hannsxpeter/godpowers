@@ -20,3 +20,5 @@ Check, in this order:
 When you get a delta scope (the change since the last review), review that change but follow its blast radius into unchanged code. Do not raise a dismissed finding again unless the code it concerns changed. Treat test-guard findings (`godpowers tests`) as candidates to verify, not facts.
 
 Severity is relative to the goal: high means the intended case is wrong or callers will hit a real bug; another code path, a rare case, a small cost, or extra compatibility is low, whatever label it came with. Return findings as `severity (critical|high|medium|low): what, where (file:line), why it matters, suggested fix`, most severe first. Then give a verdict: pass when there is no critical or high finding, otherwise fail. Include verification gaps and your actual provider/model/effort. Mark unknown values as unknown. The lead records the verdict.
+
+In Council, work independently on your assigned perspective. Cite requirement IDs, tests, evidence and consequences. The designated reviewer also covers the full review. Return findings only to the lead.

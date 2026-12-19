@@ -140,3 +140,36 @@ test('prose notes flag slices without a kind', () => {
   write(root, '.godpowers/PLAN.md', GOOD_PLAN.replace('1. Publish', '1. (behavior) Publish').replace('2. Editor', '2. (refactor) Editor'));
   assert.equal(lint.lintProject(root).notes, 0);
 });
+
+test('a changed decision log cannot evade append-only lint by growing, disappearing or becoming a directory', t => {
+  const root = v7Repo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = '.godpowers/DECISIONS.md';
+  write(root, file, 'Replaced\n' + 'x'.repeat(128 * 1024));
+  assert.match(errorsOf(lint.lintProject(root)).join(' '), /append-only/);
+  fs.unlinkSync(path.join(root, file));
+  assert.match(errorsOf(lint.lintProject(root)).join(' '), /append-only/);
+  fs.mkdirSync(path.join(root, file));
+  assert.match(errorsOf(lint.lintProject(root)).join(' '), /decisions-unreadable|append-only/);
+});
+
+test('a decision log beyond the memory limit can still grow without losing its append-only guard', t => {
+  const root = v7Repo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = '.godpowers/DECISIONS.md';
+  const log = templates.decisionsTemplate() + 'Reason for this decision.\n'.repeat(6000);
+  write(root, file, log);
+  const result = lint.lintProject(root);
+  assert.deepEqual(errorsOf(result), []);
+  assert.ok(result.diagnostics.some(d => d.message === 'decisions-too-large' && d.severity === 'warning'));
+  git(root, 'add', file);
+  git(root, 'commit', '-q', '-m', 'long history');
+  assert.equal(lint.lintProject(root).errors, 0);
+  write(root, file, log + '## 2026-12-19: A later decision\n');
+  git(root, 'add', file);
+  assert.equal(lint.lintProject(root).errors, 0);
+  write(root, file, log.replace('Reason', 'Changed'));
+  assert.match(errorsOf(lint.lintProject(root)).join(' '), /append-only/);
+  write(root, file, '\0' + log);
+  assert.match(errorsOf(lint.lintProject(root)).join(' '), /append-only/);
+});

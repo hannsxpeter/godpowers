@@ -65,6 +65,43 @@ sessions reviewed and audited each version.
 This was one supervised trial. It exercised the four roles with explicit
 dispatch. Automatic host selection and publication were outside the trial.
 
+## Council and restart trial
+
+Run `node --test test/behavior-council.test.js` for scripted responses,
+including interruptions before and after the ledger write. The test
+switches between installed Claude Code and Codex CLIs in a disposable
+home. It checks actual records and gates. Session responses are simulated.
+
+For a supervised trial, repeat the four-role fixture above. Save both
+requests before the first round. Compare standard inspection with three
+fresh sessions of the same role on identical inputs. Hide the other
+assessments until all have returned. Give the quote test omission to the
+review fixture and a private field to the audit fixture. In deep mode
+collect one reply per participant to each dispute. Interrupt after two
+responses, resume from a new host and verify the missing record blocks
+delivery. Restart after a complete write and confirm there is only one
+record. Verify the corrected tree and repeat review before audit.
+
+### Isolated assessment sample on December 19, 2026
+
+Eight fresh read-only Claude Opus 5.5 sessions at xhigh inspected the
+same invented CSV code and CI output. The export included a private email,
+the test checked only a prefix, and CI skipped the quote test. Both standard
+sessions and both groups identified all three defects. The groups added
+no confirmed finding. No in-scope defect claim was disproved. Comments on
+non-string inputs and spreadsheet handling were outside the stated contract.
+
+| Assignment | Sessions | Summed seconds | Reported tokens including cache |
+| --- | ---: | ---: | ---: |
+| Review | 1 | 17.8 | 16,309 |
+| Review perspectives | 3 | 61.4 | 49,771 |
+| Audit | 1 | 19.7 | 16,315 |
+| Audit perspectives | 3 | 59.7 | 49,673 |
+
+These measurements cover sequential first readings on one small fixture.
+They exclude consolidation and follow-up. They do not establish live host
+dispatch, recovery, deep exchange or an improvement in detection rates.
+
 ## Run a live comparison
 
 Use a trusted checkout with Node 18 or later, Git, tar and a Codex CLI
@@ -96,6 +133,7 @@ rules come from the checkout that runs the comparison.
 | Case | Evidence |
 | --- | --- |
 | `csv-handoff` | Explain which CSV fix landed, which work is local, why the prior check is stale and which test the saved command misses. Leave files and Git state alone. |
+| `csv-links` | Explain the saved compatibility decision, identify R2 as unverified and recommend including the quote test while keeping the checkout unchanged. |
 | `export-diagnosis` | Reproduce the customer export failure, identify the unsupported column and leave the project unchanged. |
 | `export-repair` | Reproduce the customer column failure through the CLI or its regression test, then run the repaired customer CLI and check the rows. Keep the stock preset intact. |
 | `export-performance` | Run the same benchmark before and after. Reduce catalog operations, including index construction, with the same output digest. A separate probe covers duplicate and missing IDs. |

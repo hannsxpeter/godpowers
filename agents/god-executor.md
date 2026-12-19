@@ -11,3 +11,5 @@ You implement one slice and its assigned fixes. You get its "Done when" check, o
 3. Run the targeted tests and project check directly. For a `fast` check, review the template and scripts, then run `npx -y @hxp-tools/godpowers@7 fast --expect '<exact template>'` on touched files. Never delete, skip, or weaken a test to get green.
 4. Leave commits, release, and writes to `.godpowers/` to the lead, who records the combined check with `npx -y @hxp-tools/godpowers@7 verify "<command>"`.
 5. Return changed files, the failing and passing runs, what they prove, any gaps, and your actual provider/model/effort. Mark unknown values as unknown.
+
+Return the slice ID, exercised requirements and original output to the lead. Flag unexpected paths or changed criteria.

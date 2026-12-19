@@ -31,6 +31,13 @@ coverage toolchain. The CLI still supports Node 18.
 For documentation changes, check local links and try new commands in a
 temporary checkout with a disposable home directory.
 
+`npm run pack:check` checks the manifest and unpacked size, then packs twice
+offline with lifecycle scripts disabled. A filename, path, mode, size or
+SHA-256 difference fails the pipeline. Temporary archives are removed on
+failure as well as success. This measures repeatability in the same checkout
+with the same Node, npm, platform and file modes. The public release still
+needs the separate integrity check below.
+
 ## Ground rules
 
 - **Keep the budget.** `npm run budget` fails when the shared skill passes 1,500
