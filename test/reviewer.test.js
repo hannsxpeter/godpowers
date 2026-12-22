@@ -189,7 +189,7 @@ test('odd reviewer values in a ledger written by someone else still print safely
   assert.match(text.out, /Round 3: fail no commit at \S+: s/);
 });
 
-test('passing records need declared reviewer identity and independent builder identities', async t => {
+test('passing records need declared reviewer and builder identities', async t => {
   const root = v7Repo();
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const tree = gitTools.treeFingerprint(root);
@@ -204,12 +204,10 @@ test('passing records need declared reviewer identity and independent builder id
     [['--reviewer', '--json'], /--reviewer needs a value/],
     [['--builder', '--json'], /--builder needs a value/],
     [['--reviewer', anthropic, '--builder', openai, `--reviewer=${google}`], /--reviewer may only be passed once/],
-    [['--reviewer', anthropic, '--builder', google, '--builder', 'claude/claude-sonnet-5-5/high'], /different provider/],
-    [['--reviewer', anthropic, '--builder', 'openai/Claude-Opus-5-5/high'], /different model/],
-    [['--reviewer', anthropic, '--builder', 'openai/Claude_Opus.5.5/high'], /different model/],
     [['--reviewer', anthropic, '--builder', 'cursor/auto/high'], /provider\/model\/effort/],
     [['--reviewer', anthropic, '--builder', 'openai/gpt-6.2-sol/ultra'], /provider\/model\/effort/],
     [['--reviewer', anthropic, '--builder', openai, '--builder', openai], /duplicate --builder/],
+    [['--reviewer', anthropic, '--builder', openai, '--builder', 'codex/GPT_6.2.sol/high'], /duplicate --builder/],
     [['--reviewer', anthropic, ...Array.from({ length: 17 }, (_, index) => `--builder=openai/gpt-${index}/high`)], /at most 16/]
   ]) {
     const refused = await run([...review, ...flags], { cwd: root });
@@ -247,6 +245,28 @@ test('passing records need declared reviewer identity and independent builder id
   assert.match(history.out, /builders: openai\/gpt-6\.2-sol\/high, mistral\/devstral-2\/medium/);
 });
 
+test('a reviewer may share a provider and model with a builder', async t => {
+  const root = v7Repo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const tree = gitTools.treeFingerprint(root);
+  const reviewer = 'anthropic/claude-opus-5-5/xhigh';
+  for (const builders of [
+    ['google/gemini-4-hydrogen/high', 'claude/claude-sonnet-5-5/high'],
+    ['openai/Claude_Opus.5.5/high'],
+    [reviewer]
+  ]) {
+    const pass = await run(['record', 'review', '--pass', '--summary', 'clean', '--expect-tree', tree,
+      '--reviewer', reviewer, ...builders.flatMap(builder => ['--builder', builder]), '--json'], { cwd: root });
+    assert.equal(pass.code, 0, pass.err);
+    const recorded = JSON.parse(pass.out);
+    assert.equal(recorded.reviewer, reviewer);
+    assert.deepEqual(recorded.builders, builders);
+    const status = evidence.statusFor(records(root), tree);
+    assert.equal(status.review, 'pass');
+    assert.equal(status.last.review.id, recorded.id);
+  }
+});
+
 test('legacy and malformed same-tree passes cannot count or revive an earlier pass', t => {
   const root = v7Repo();
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -257,9 +277,7 @@ test('legacy and malformed same-tree passes cannot count or revive an earlier pa
   const audit = { kind: 'harden', tree, verdict: 'pass', reviewer, roleVersion: 1 };
   for (const invalid of [
     { ...review, builders: undefined, reviewer: 'Claude Opus' },
-    { ...review, builders: [builders[0], 'claude/claude-sonnet-5-5/high'] },
-    { ...review, builders: ['openai/claude-opus-5-5/high'] },
-    { ...review, builders: ['openai/Claude_Opus.5.5/high'] },
+    { ...review, builders: [builders[0], 'codex/GPT_6.2.sol/high'] },
     { ...review, builders: ['aws-bedrock/gpt-6.2-sol/high'] },
     { ...review, reviewer: 'azure-openai/claude-opus-5-5/xhigh' },
     { ...review, builders: [] },
@@ -336,7 +354,7 @@ test('ineligible passes do not reset review warnings or verdict rounds', async t
   assert.equal((await fail('second failure')).code, 0);
   evidence.append(root, {
     kind: 'review', tree, verdict: 'pass', summary: 'ineligible pass', roleVersion: 1,
-    reviewer: REVIEWER, builders: ['claude/claude-sonnet-5-5/high']
+    reviewer: REVIEWER, builders: ['cursor/auto/high']
   });
   const third = await fail('third failure');
   assert.equal(third.code, 0, third.err);

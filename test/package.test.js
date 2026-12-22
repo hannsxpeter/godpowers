@@ -63,7 +63,7 @@ test('each collaborative stage names its default specialist and honors local pol
 
 test('review and hardening pass examples require participant provenance', () => {
   const review = readText('skills/god-review/SKILL.md');
-  assert.match(review, /provider different from every builder/i);
+  assert.match(review, /fresh session separate from every builder/i);
   assert.match(review, /record review --pass[^\n`]*--builder "<provider\/model\/effort>"[^\n`]*--reviewer "<provider\/model\/effort>"/);
   assert.match(review, /repeat `--builder` for each distinct builder provider\/model\/effort/i);
   assert.doesNotMatch(review, /omit `--reviewer`/i);

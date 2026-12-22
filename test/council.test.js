@@ -178,7 +178,9 @@ test('the ledger validates stored round prerequisites, duplicate IDs, and partic
     [[attestation, check], /check reference/],
     [[check, { ...attestation, reviewer: BUILDER }], /attestation/],
     [[check, { ...attestation, roleVersion: 0 }], /attestation/],
-    [[check, { ...attestation, roundBuilders: [REVIEWER] }], /participant/],
+    [[check, { ...attestation, roundBuilders: [REVIEWER] }], /attestation/],
+    [[check, { ...attestation, roundBuilders: ['cursor/auto/high'] }], /participant/],
+    [[check, attestation, { ...audit, roundBuilders: ['cursor/auto/high'] }], /participant/],
     [[check, attestation, { ...attestation, id: 'ev_replay_000003' }], /duplicate round/],
     [[{ ...check, timedOut: true }, attestation], /check reference/],
     [[{ ...check, changedDuringRun: true }, attestation], /check reference/]

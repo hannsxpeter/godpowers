@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.8.0] - 2026-12-22
+
+### Changed
+
+- A review can pass when the reviewer shares a provider or model with a
+  builder. This also applies to Council review and audit participants. The
+  reviewer must still be a fresh session that built none of the
+  change, which the lead checks in the host. The CLI still requires valid
+  reviewer and builder identities. Update the CLI and installed copies
+  together. Versions 7.6 and 7.7 ignore such an ordinary pass. Version 7.7
+  reports such a Council round as a damaged ledger, which blocks commits.
+
 ## [7.7.2] - 2026-12-19
 
 ### Fixed

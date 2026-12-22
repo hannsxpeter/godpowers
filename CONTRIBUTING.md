@@ -152,7 +152,8 @@ If you installed the npm CLI globally, also run
 `npm install -g --ignore-scripts "@hxp-tools/godpowers@$to"`.
 Restore any custom agent settings and recheck local hooks and CLI scripts.
 Keep the CLI and installed skills on the same version. Council and linked
-work features require 7.7 or later.
+work features require 7.7 or later. A ledger with a Council round whose
+participant shares a provider or model with a builder requires 7.8 or later.
 
 Keep published versions and tags intact. Release a fix as a new version.
 

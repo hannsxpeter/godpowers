@@ -115,8 +115,8 @@ checks the result. The installer runs directly from source with Node.js 18
 or later.
 
 ```bash
-git clone --depth 1 --branch v7.7.2 https://github.com/hannsxpeter/godpowers.git godpowers-7.7.2
-cd godpowers-7.7.2
+git clone --depth 1 --branch v7.8.0 https://github.com/hannsxpeter/godpowers.git godpowers-7.8.0
+cd godpowers-7.8.0
 node bin/godpowers.js --version
 node bin/godpowers.js --claude --codex --global
 node bin/godpowers.js doctor
@@ -573,8 +573,10 @@ starting with a letter, up to 32 letters, digits, dots or hyphens. Model IDs
 start with a letter or digit and may also include dots, hyphens or underscores.
 Use ASCII and one of `low`, `medium`, `high` or `xhigh` for effort.
 Repeat `--builder` for every distinct identity that wrote the change,
-including the lead when applicable, up to 16. A reviewer must differ in
-both provider and model from every builder. Comparisons ignore case and
+including the lead when applicable, up to 16. The reviewer must be a
+fresh session that built none of the change. It may share a provider and
+model with a builder. The CLI cannot observe sessions, so the lead checks
+this in the host. Duplicate builder checks ignore case and
 normalize common provider aliases such as Codex and OpenAI. Dots, hyphens
 and underscores do not distinguish model names. Report the model maker
 when a service such as Bedrock, Vertex or Azure routes the request.
@@ -583,7 +585,7 @@ If the identity is unknown, report the gap.
 For an audit, capture a separate fingerprint before dispatch. The lead
 checks auditor independence against the builders in the host before starting
 the session. The CLI checks the auditor's declared identity format. It can
-also record a standalone audit when there is no builder list to compare.
+also record a standalone audit when there is no builder list.
 
 ```sh
 godpowers record harden --pass --expect-tree "<audit-hash>" \

@@ -3,7 +3,7 @@
 # Godpowers
 
 [![npm version](https://img.shields.io/npm/v/%40hxp-tools%2Fgodpowers?label=npm&labelColor=101722&color=69edb8)](https://www.npmjs.com/package/@hxp-tools/godpowers)
-[![Release 7.7.2](https://img.shields.io/badge/release-v7.7.2-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.7.2)
+[![Release 7.8.0](https://img.shields.io/badge/release-v7.8.0-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.8.0)
 [![T3 Code](https://img.shields.io/badge/T3_Code-Claude_%2B_Codex-f2ebdd?labelColor=101722)](#t3-code)
 [![CI on main](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f2ebdd?labelColor=101722)](LICENSE)
@@ -14,7 +14,7 @@ Describe the task with `/god` in Claude Code or `$god` in Codex and
 [T3 Code](#t3-code). The agent plans, tests and gets independent review.
 You decide when to ship.
 
-[Install](#install) · [Workflow](#how-it-works) · [New in 7.7](#whats-new-in-77) · [Commands](#commands)
+[Install](#install) · [Workflow](#how-it-works) · [New in 7.8](#whats-new-in-78) · [Commands](#commands)
 
 ## Install
 
@@ -85,7 +85,12 @@ committed ledger. Keep sensitive details private. Use opaque finding IDs and
 publication-safe summaries. Exclude temporary ledger files from commits,
 including any left by interrupted writes.
 
-## What's new in 7.7
+## What's new in 7.8
+
+- Reviewers can share a provider and model with the builders. Each review
+  still needs a fresh session that built none of the change.
+
+Added in 7.7:
 
 - Use `--council` with `/god-review` or `/god-harden` for three independent
   assessments. Add `--deep` for one exchange about disputed findings.

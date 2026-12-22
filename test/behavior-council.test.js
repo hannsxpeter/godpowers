@@ -145,6 +145,22 @@ test('Council ledger size checks count the escaped bytes', t => {
   assert.deepEqual(evidence.readCorrectionLedger(f.root).records, [check, recorded]);
 });
 
+test('a Council participant may share a builder identity', { timeout: 30000 }, t => {
+  const f = setup(t);
+  write(f.root, 'src/app.js', 'module.exports = 2;\n');
+  const round = f.open('review', 'deep', 'review-1', f.verify());
+  const shared = structuredClone(round);
+  shared.assessments[2].identity = BUILDER;
+  const recorded = f.cli(f.recordArgs(shared), shared);
+  assert.equal(recorded.status, 0, recorded.stderr);
+  assert.equal(f.completion().review.status, 'pass');
+
+  const audit = f.open('harden', 'deep', 'audit-1', { tree: round.tree, id: round.checkId }, JSON.parse(recorded.stdout));
+  audit.assessments[2].identity = BUILDER;
+  f.okay(f.recordArgs(audit), audit);
+  assert.equal(f.completion().harden.status, 'pass');
+});
+
 test('a review Council requires three complete responses and a declared round across restart', { timeout: 30000 }, t => {
   const f = setup(t);
   write(f.root, 'src/app.js', 'module.exports = 2;\n');
@@ -163,8 +179,10 @@ test('a review Council requires three complete responses and a declared round ac
   duplicate.assessments[2].perspective = 2;
   assert.equal(f.cli(f.recordArgs(duplicate), duplicate).status, 2);
   const conflicted = structuredClone(round);
-  conflicted.assessments[2].identity = BUILDER;
-  assert.equal(f.cli(f.recordArgs(conflicted), conflicted).status, 2);
+  conflicted.assessments[2].identity = 'cursor/auto/high';
+  const ineligible = f.cli(f.recordArgs(conflicted), conflicted);
+  assert.equal(ineligible.status, 2);
+  assert.match(ineligible.stderr, /lacks an eligible identity/);
   const declarations = [
     f.recordArgs(round).map(arg => arg === REVIEWER ? people[1] : arg),
     f.recordArgs(round).map(arg => arg === BUILDER ? 'openai/gpt-6.2-sol/medium' : arg),

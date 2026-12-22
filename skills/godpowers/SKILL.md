@@ -60,4 +60,4 @@ The lead alone updates state, dispatches workers and records evidence. For linke
 
 - Follow user and project policy before these role defaults. Handle small slices directly when allowed. Ship only when asked.
 - Brief each fresh subagent with scope, owned paths, checks and output. Choose an approved model and effort sized to the task, explain both and pass both explicitly. Never let it inherit yours. Verify the preset model, effort and read-only boundaries for planning, review and audit. Use a compliant fallback with the same brief and boundaries. Claude Code read-only presets allow only Read, Grep and Glob. The lead supplies shell evidence when needed.
-- Include each builder's actual provider/model/effort in the handoff, including direct edits. Review requires a provider different from every builder. Report a blocker without a PASS if compliant review or audit is unavailable.
+- Include each builder's actual provider/model/effort in the handoff, including direct edits. Review requires a fresh session separate from every builder, on any provider that policy allows. Report a blocker without a PASS if compliant review or audit is unavailable.

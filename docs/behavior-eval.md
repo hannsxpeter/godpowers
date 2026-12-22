@@ -34,7 +34,7 @@ model, effort and permissions at dispatch. Keep the original logs private.
 2. Give the plan and `test/profile.test.js` to `god-executor`. Inspect the
    failing and passing tests. The lead runs `verify "node --test"`.
 3. Capture the fingerprint before sending the diff, requirements and checks
-   to `god-reviewer` on a different provider. Check the verdict and record
+   to `god-reviewer` in a fresh session. Check the verdict and record
    the [actual identities](reference.md#recording-a-review).
 4. Capture the fingerprint again. Ask `god-security-auditor` to evaluate a
    new input contract. The renderer now accepts unvalidated JSON. A nested

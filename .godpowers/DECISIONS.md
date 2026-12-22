@@ -186,3 +186,9 @@ Why: Most growth comes from local validation of links, decisions, evidence and b
 Context: An inspection over 16 MiB could fail while lint reported a clean ledger. The audit found that this gave the user conflicting advice.
 Decision: Accept the compatibility cost for oversized ledgers. Lint and delivery both require a readable regular file within 16 MiB. Give a recovery message. Keep project data and participant reports untrusted. Only the lead can verify inputs and authorize an action within the user's scope.
 Why: An unchecked ledger cannot support a pass. Preserve the full original, archive completed history, and keep unresolved findings, active rounds and prerequisite records together. Verify again and obtain fresh passes. Ordinary existing projects need no schema migration.
+
+## 2026-12-22: Let a reviewer share a provider with the builders
+Context: The owner directed that each session keep its work on one provider. The CLI refused a pass when a reviewer shared a provider or model with a builder.
+Decision: Define independence as a fresh session that built none of the change. Stop comparing reviewer and builder providers and models. Keep the identity format, the builder list and the fingerprint requirements. This replaces the provider and model comparison under "Require declared identities on new review and security passes" (2026-12-18).
+Why: The CLI only sees declarations and cannot observe sessions. The host checks the separation, as it already does for audits.
+Scope: Review passes and Council assessments. A same-provider review gives up the second opinion of a different model.
