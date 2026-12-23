@@ -198,3 +198,9 @@ Context: The behavioral suite always compared with 7.3.0, which mixes every late
 Decision: Compare with 7.8.0 by default and accept any `--baseline`. Label a case helped or hurt only when two pairs agree, none disagree and one component the case uses changed. Give A/B worktrees random names outside the output directory.
 Why: Bundled or single-run differences are confounded. A per-task improvement loop from outside research was considered and excluded because it adds runs to every task and has no ground-truth check.
 Scope: Repository evaluation scripts. The shipped CLI, skills and gates are unchanged. Published results keep their 7.3.0 label.
+
+## 2026-12-23: Install for Devin and the current Antigravity folders
+Context: Windsurf is now Devin and Gemini CLI is now Antigravity (`agy`). The old installs wrote flat files that neither tool loads as skills, and used tool names that neither documents.
+Decision: Add Devin, move Antigravity to `~/.gemini/config`, and keep `--windsurf` and `--gemini` as aliases. Clear Godpowers files from the former folders, but skip linked folders. Use only documented tool names.
+Why: Antigravity warns that an unknown tool name can hang a subagent. A project install uses `.agent`, which Antigravity still reads. Codex owns `.agents/skills`, and Devin would load `.agents/agents` with tool names it does not know.
+Scope: The installer, `doctor` and their documentation. Other hosts keep their layout.

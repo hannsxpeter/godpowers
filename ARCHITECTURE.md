@@ -338,8 +338,10 @@ local and plugin hooks pass script paths in an argument vector. Generated
 POSIX shell commands escape path metacharacters.
 
 `install.install(host)` checks the destination before copying skills and
-agents. Claude Code, Codex and OpenCode get skill directories. The other
-hosts get flat files. Only the Codex installer includes each skill's
+agents. Claude Code, Codex, OpenCode, Devin and Antigravity get skill
+directories. The other hosts get flat files. Devin and Antigravity roles use
+the host's own tool names. Installing either host clears the Godpowers files
+in its former folders, unless a link joins one to a folder in use. Only the Codex installer includes each skill's
 `agents/openai.yaml`. It omits Claude Code's
 `argument-hint` from the active skill and writes agents as TOML. Only the
 executor gets `workspace-write`. The three other roles get `read-only`.

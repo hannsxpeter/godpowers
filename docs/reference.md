@@ -109,11 +109,28 @@ depends on the provider session and its trust settings.
 
 ### Other hosts
 
-These flags install the skills as flat files and the agents, without hooks:
-`--windsurf`, `--gemini`, `--copilot`, `--augment`, `--trae`, `--cline`,
-`--kilo`, `--antigravity`, `--qwen`, `--codebuddy` and `--pi`. Add `--global`
-or `--local` as above. `--all` installs every host, including Claude Code
-and Codex with their hooks.
+The installer registers no hooks for these hosts. Add `--global` or `--local` as above.
+
+| Host | Flags | Global folder | Project folder |
+|---|---|---|---|
+| [Devin](https://docs.devin.ai/cli/extensibility/skills/overview), formerly Windsurf | `--devin`, `--windsurf` | `$XDG_CONFIG_HOME/devin`, normally `~/.config/devin` (`%APPDATA%\devin` on Windows) | `.devin` |
+| [Antigravity](https://antigravity.google/docs/skills) (`agy`), which replaces Gemini CLI | `--antigravity`, `--agy`, `--gemini` | `~/.gemini/config` | `.agent` |
+
+Both get skill directories and native subagents. The read-only roles list
+each host's own tool names. In Antigravity they can only read files, because
+it documents no search tool other than the shell. Give them the diff and the
+paths to read. Installing or uninstalling either host also
+removes the Godpowers files that earlier versions put in `.windsurf`,
+`.gemini` or `.antigravity` and prints the paths. Other files there stay.
+Folders joined by a link to one in use are skipped.
+
+Devin and Antigravity also read `~/.agents/skills`, where the Codex install
+puts its skills. Devin reads the Claude Code skills too. With either install
+present, the host may list the skills more than once.
+
+`--copilot`, `--augment`, `--trae`, `--cline`, `--kilo`, `--qwen`,
+`--codebuddy` and `--pi` install the skills as flat files and the agents.
+`--all` installs every host, including Claude Code and Codex with their hooks.
 
 ### Install from a tag
 

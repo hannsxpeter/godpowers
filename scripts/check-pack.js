@@ -33,8 +33,8 @@ const required = [
 const forbidden = /^(test|scripts|docs|\.godpowers|\.github|\.claude-plugin|hooks|coverage)\//;
 const missing = required.filter(file => !files.includes(file));
 const extra = files.filter(file => forbidden.test(file));
-// Linked evidence, Council validation and on-demand help use about 430 KiB.
-const maxBytes = 432 * 1024;
+// Linked evidence, Council validation and on-demand help use about 435 KiB.
+const maxBytes = 440 * 1024;
 const problems = [
   ...missing.map(file => `missing: ${file}`),
   ...extra.map(file => `should not ship: ${file}`),
