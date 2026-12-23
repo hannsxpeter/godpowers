@@ -770,3 +770,19 @@ test('verify runs the check when a record has a malformed signature, instead of 
   assert.equal(result.code, 0, result.err);
   assert.equal(ranIt(result), true);
 });
+
+test('verify prints failing test names that scrolled out of the shown output', () => {
+  const root = v7Repo();
+  write(root, 'fail.js', "console.log('not ok 1 - lost name');\nfor (let i = 0; i < 400; i++) console.log('ok ' + (i + 2) + ' - later test');\nprocess.exitCode = 1;\n");
+  const result = spawnSync(process.execPath, [BIN, 'verify', 'node fail.js'], { cwd: root, encoding: 'utf8', timeout: 15000 });
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /\n\nFailed tests:\n {2}lost name\n\nFAIL: node fail\.js \(exit 1/);
+  write(root, 'fail.js', "for (let i = 0; i < 21; i++) console.log('not ok ' + (i + 1) + ' - case ' + i);\nprocess.exitCode = 1;\n");
+  const many = spawnSync(process.execPath, [BIN, 'verify', 'node fail.js'], { cwd: root, encoding: 'utf8', timeout: 15000 });
+  assert.match(many.stdout, / {2}case 19\n {2}and more\n\nFAIL:/);
+});
+
+test('help says who checks that the reviewer is independent', () => {
+  const result = spawnSync(process.execPath, [BIN, 'help'], { encoding: 'utf8', timeout: 15000 });
+  assert.match(result.stdout, /fresh session that built none of the change\. The lead checks this in the host\./);
+});

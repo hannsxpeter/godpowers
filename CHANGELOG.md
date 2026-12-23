@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A failed `verify` prints and records up to 20 failing test names. Long TAP
+  output could push them out of the saved text. It reads TAP and Node's spec
+  reporter.
+
+### Changed
+
+- The CLI help says that the lead checks reviewer independence in the host.
+
 ## [7.9.0] - 2026-12-23
 
 Devin replaces Windsurf and Antigravity replaces Gemini CLI. The files

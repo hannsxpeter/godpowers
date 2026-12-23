@@ -46,6 +46,139 @@ test('verify records failures, exit codes, timeouts, and tree changes made by th
   await assert.rejects(() => evidence.verify(root, '  '), /needs a command/);
 });
 
+/** Record a failing command that prints `text` from a script file. */
+async function failingOutput(root, text, options) {
+  write(root, 'output.txt', text);
+  write(root, 'fail.js', "process.stdout.write(require('fs').readFileSync('output.txt')); process.exitCode = 1;\n");
+  return evidence.verify(root, 'node fail.js', options);
+}
+
+test('a failed check keeps the failing test names that the output tail loses', async () => {
+  const root = v7Repo();
+  const later = Array.from({ length: 400 }, (_, i) => `ok ${i + 3} - later test ${i}`).join('\n');
+  const { record } = await failingOutput(root, [
+    'TAP version 13',
+    'ok 1 - not ok 9 - only a title',
+    'not ok 2 - keeps the ledger \\# intact # time=3ms',
+    '    not ok 1 - nested case',
+    'not ok 3 - planned later # TODO write it',
+    'not ok 4 - left out # SKIP on this host',
+    later, ''
+  ].join('\n'));
+  assert.doesNotMatch(record.tail, /keeps the ledger/, 'the fixture must push the failure out of the tail');
+  assert.deepEqual(record.failedTests, ['keeps the ledger # intact', 'nested case']);
+  assert.equal(record.moreFailedTests, undefined);
+  assert.equal(record.digest, evidence.digestOf(record));
+  assert.deepEqual(evidence.readAll(root).problems, []);
+});
+
+test('failing names from the spec reporter are kept once, without its symbols, colors or durations', async () => {
+  const root = v7Repo();
+  const line = '\u001b[31m\u2716\u001b[39m loses a name \u001b[90m(12.5ms)\u001b[39m';
+  const { record } = await failingOutput(root, [line, '\u2716 failing tests:', '', line, '\u2716 second (1ms)', ''].join('\n'));
+  assert.deepEqual(record.failedTests, ['loses a name', 'second']);
+});
+
+test('failing names are bounded, redacted and relative to the project', async () => {
+  const root = v7Repo();
+  const token = `ghp_${'a'.repeat(36)}`;
+  const names = Array.from({ length: 30 }, (_, i) => `not ok ${i + 4} - case ${i}`);
+  const { record } = await failingOutput(root, [
+    `not ok 1 - uses ${token}`,
+    `not ok 2 - ${path.join(root, 'test', 'a.test.js')}`,
+    `not ok 3 - ${'x'.repeat(900)}`,
+    ...names
+  ].join('\n'));
+  assert.equal(record.failedTests.length, 20);
+  assert.equal(record.failedTests[0], 'uses [redacted]');
+  assert.equal(record.failedTests[1], path.join('test', 'a.test.js'));
+  assert.equal(record.failedTests[2], 'x'.repeat(200));
+  assert.equal(record.failedTests[19], 'case 16');
+  assert.equal(record.moreFailedTests, true);
+});
+
+test('a failing name split inside a character, on stderr and without a newline, is kept whole', async () => {
+  const root = v7Repo();
+  write(root, 'split.js', [
+    "const bytes = Buffer.from('\\u2716 caf\\u00e9 case (2ms)');",
+    'process.stderr.write(bytes.subarray(0, 8));',
+    'setTimeout(() => { process.stderr.write(bytes.subarray(8)); process.exitCode = 1; }, 200);', ''
+  ].join('\n'));
+  const { record } = await evidence.verify(root, 'node split.js');
+  assert.equal(record.exit, 1);
+  assert.deepEqual(record.failedTests, ['caf\u00e9 case']);
+  assert.match(record.tail, /caf\u00e9 case/);
+});
+
+test('failing names lose control characters before they are masked', async () => {
+  const root = v7Repo();
+  const token = `ghp_${'a'.repeat(36)}`;
+  const { record } = await failingOutput(root,
+    `not ok 1 - rings\u0007 a\u001b[2K\tbell\u0085\nnot ok 2 - ${token.slice(0, 9)}\u0007${token.slice(9)}\n`);
+  assert.doesNotMatch(record.failedTests.join(''), /[\u0000-\u001f\u007f-\u009f]/);
+  assert.match(record.failedTests[0], /^rings.* a.* bell/);
+  assert.equal(record.failedTests[1], '[redacted]');
+});
+
+test('hidden characters and long lines cannot carry a secret past masking', () => {
+  const token = `ghp_${'a'.repeat(36)}`;
+  const collector = evidence.failedTestCollector(tempDir());
+  const stream = collector.stream();
+  for (const name of [`id\u0000${token}`, `red\u001b[0m\u001b[31m${token}`, `AKIA${'A'.repeat(16)}\u0007x`, `${token.slice(0, 9)}\u200b${token.slice(9)}`,
+    'a\u202eb\u2066c\u{e0041}d']) stream.write(`not ok 1 - ${name}\n`);
+  assert.deepEqual(collector.result(), { failedTests: ['id[redacted]', 'red[redacted]', '[redacted]x', '[redacted]', 'abcd'], moreFailedTests: undefined });
+  stream.write(`not ok 2 - ${' '.repeat(982)}postgres://admin:S3cretPassw0rd@db/x\nnot ok 3 - later\n`);
+  stream.end();
+  assert.deepEqual(collector.result().failedTests.slice(5), ['later'], 'only the line over the limit is left out');
+  assert.equal(collector.result().moreFailedTests, true);
+});
+
+test('todo tests, quoted results and other tools are not failing tests', async () => {
+  const root = v7Repo();
+  const { record } = await failingOutput(root, [
+    '\u2716 old todo (0.5ms) # TODO', '\u2716 old reason (0.5ms) # later on', '\u26a0 new todo (0.5ms) # TODO',
+    '\u2716 3 problems (3 errors, 0 warnings)', 'not okay, retrying',
+    'not ok 1 - real', '  ---', '  error: |-', '    not ok 5 - quoted', '  ', '    not ok 6 - quoted after a blank', '    ...', '    \u2716 diff (1ms)', '  ...',
+    'ok 2 - fine', '---', 'text', 'not ok 3 - after the block', '  ---', '  never closed', '', 'not ok 4 - after an open block', ''
+  ].join('\n'));
+  assert.deepEqual(record.failedTests, ['real', 'after the block', 'after an open block']);
+});
+
+test('the project path is removed only where a path starts', () => {
+  const root = tempDir();
+  const link = path.join(tempDir(), 'link');
+  fs.symlinkSync(root, link, 'junction');
+  const names = [`${path.join(root, 'a.test.js')}`, `load ${path.join(link, 'b.test.js')}`, `x${path.join(root, 'c.test.js')}`];
+  const collector = evidence.failedTestCollector(link);
+  const stream = collector.stream();
+  names.forEach((name, index) => stream.write(`not ok ${index + 1} - ${name.replace(/\\/g, '\\\\')}\n`));
+  stream.end();
+  assert.deepEqual(collector.result().failedTests, ['a.test.js', 'load b.test.js', names[2]]);
+});
+
+test('only failure lines are masked, up to a fixed count', () => {
+  let masked = 0;
+  const collector = evidence.failedTestCollector(tempDir(), text => { masked++; return text; });
+  const stream = collector.stream();
+  stream.write(`${'a-'.repeat(2048)}\n`.repeat(5000));
+  assert.equal(masked, 0);
+  stream.write('not ok 1 - same name\n'.repeat(5000));
+  stream.end();
+  assert.equal(masked, 2000, 'two passes for each of 1,000 lines');
+  assert.deepEqual(collector.result(), { failedTests: ['same name'], moreFailedTests: true });
+});
+
+test('records name no failing tests when the check passed or printed none', async () => {
+  const root = v7Repo();
+  const passed = await evidence.verify(root, 'node -e "for (let i = 0; i < 30; i++) console.log(\'not ok 1 - expected \' + i)"');
+  assert.equal(passed.record.ok, true);
+  assert.equal(passed.record.failedTests, undefined);
+  assert.equal(passed.record.moreFailedTests, undefined);
+  const silent = await failingOutput(root, 'plain failure\n');
+  assert.equal(silent.record.ok, false);
+  assert.equal(silent.record.failedTests, undefined);
+});
+
 test('output tails and commands are redacted', async () => {
   const root = v7Repo();
   const token = `ghp_${'a'.repeat(36)}`;

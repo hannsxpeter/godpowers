@@ -192,6 +192,14 @@ or without a declared command, and there is no fallback to redacted text; after
 upgrading from 7.0, one `verify` makes the gates pass again. `stats` still
 groups by text.
 
+A failed `verify` record also carries `failedTests`: up to 20 distinct names
+of at most 200 characters, taken from TAP or Node spec failure lines as output
+streams. Control, format and separator characters are removed, secret shapes
+are masked, and the project path is removed where a path starts. Lines over
+1,024 characters are not recorded, and an overlong spec line is not counted.
+`moreFailedTests` marks a list that may be incomplete. Both are absent when
+the check passed or no name was recorded. No gate reads them.
+
 `verify` reuses work, but only a record this machine can vouch for. Every new
 `verify` record carries `local`, an HMAC-SHA256 over its fields (all but
 `digest` and `local`) and the exact, unredacted command, keyed by 32 random

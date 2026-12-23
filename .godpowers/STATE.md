@@ -14,6 +14,7 @@ updated: 2026-12-23
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
+- A failed `verify` keeps failing test names from anywhere in TAP or Node spec output, and the CLI help says the lead checks reviewer independence in the host. Not released. The package has 2 bytes left under its size cap.
 - Released 7.9.0 from 22f9643 with the Devin and Antigravity installer. The 65 public npm files match the tag. The registry signature, build attestation and fresh install passed. The local CLI and the Claude Code, Codex and Antigravity installs are on 7.9.0.
 - The installer supports Devin (formerly Windsurf) and puts Antigravity files where `agy` reads them. The real `devin` and `agy` listed the roles from disposable global and project installs, and `devin` listed the skills. No live subagent run was made.
 - Released 7.8.1 from 426022b. It brings the documentation in line with the code and keeps CLI behavior unchanged. The public npm archive is identical to a clean tag build. The registry signature, build attestation and fresh install passed. Private vulnerability reporting is on in GitHub.
@@ -24,8 +25,8 @@ Keep Godpowers a small, verified core: durable project state, checks bound to ex
 - A [live trial](../docs/behavior-eval.md#live-godpowers-770-trial-in-codex-and-claude-code) exercised all four roles across Codex and Claude Code. Both review and audit paths rejected incomplete or stale evidence and passed on the corrected tree.
 
 ## Next
-- Say in the CLI help that the lead checks reviewer independence in the host. The README, ARCHITECTURE.md and audit role now say so.
-- Keep failing test names in verify records. A TAP tail can lose them.
+- Mask two secret shapes that output tails miss: a token right after a color code, and a URL password with no user name.
+- Drop the test number from colored TAP failure lines. A color code before it now leaves "1 - " in the recorded name.
 - Recheck native startup and prompt context delivery when Grok Build changes its hook support.
 
 ## Risks
