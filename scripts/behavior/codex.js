@@ -9,10 +9,14 @@ const { withCli } = require('../../lib/install');
 const model = 'gpt-6.2-sol';
 const effort = 'medium';
 
+/** The skills whose text a case for `skill` receives. No agent is included. */
+function skillsFor(skill) {
+  return skill === 'god' ? ['godpowers', 'god-status', 'god-build', 'god'] : ['godpowers', skill];
+}
+
 function instructions(cli, skill, prompt) {
   const root = path.dirname(path.dirname(cli));
-  const names = skill === 'god' ? ['godpowers', 'god-status', 'god-build', 'god'] : ['godpowers', skill];
-  const text = names.map(name => fs.readFileSync(path.join(root, 'skills', name, 'SKILL.md'), 'utf8'));
+  const text = skillsFor(skill).map(name => fs.readFileSync(path.join(root, 'skills', name, 'SKILL.md'), 'utf8'));
   const command = 'node ' + shellQuote(cli);
   return [
     'Work only in this disposable local project. No external services, other repositories or delegation.',
@@ -83,4 +87,4 @@ function invoke({ cwd, cli, env, skill, prompt }, launch, privateHome) {
   return { ...parseEvents(result.stdout), ms: Date.now() - started };
 }
 
-module.exports = { model, effort, parseEvents, runAgent };
+module.exports = { model, effort, skillsFor, parseEvents, runAgent };

@@ -32,6 +32,10 @@ dependency.
   rechecking a decision before acting, explaining why work stopped,
   reporting only relevant changes and learning from scoped corrections.
   Godpowers applies those ideas to local checks and project notes.
+- **[Harness2](https://github.com/google-research/harness2)** (Apache-2.0):
+  judging each harness edit by what the runs show, calling bundled or
+  single-run differences confounded, and choosing between anonymous
+  outputs. Godpowers applies those ideas to its evaluation scripts.
 - **arc-ready**: artifact discipline, which shaped the 6.x standards. Godpowers
   7 no longer enforces those as gates.
 

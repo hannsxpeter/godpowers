@@ -5,7 +5,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const { main } = require('../scripts/behavior-eval');
+const { main, componentsOf, effectOf, usedBy } = require('../scripts/behavior-eval');
+const { skillsFor } = require('../scripts/behavior/codex');
 const { stateTemplate } = require('../lib/templates');
 
 const timeout = 30000;
@@ -45,7 +46,7 @@ function fixture(t, { brokenStatus = false } = {}) {
   git(source, env, 'config', 'user.email', 'test@example.com');
   git(source, env, 'add', '.');
   git(source, env, 'commit', '-qm', 'baseline');
-  git(source, env, 'tag', '-am', 'A synthetic release', 'v7.3.0');
+  git(source, env, 'tag', '-am', 'A synthetic release', 'v7.8.0');
   const baselineSha = git(source, env, 'rev-parse', 'HEAD');
   const marker = path.join(source, 'agents', 'candidate.txt');
   fs.writeFileSync(marker, 'candidate\n');
@@ -99,14 +100,16 @@ function revision(cli) {
 
 function live(fx, runAgent, { cases = [projectCase()], args = [], out = 'report', run = main } = {}) {
   const report = path.join(fx.root, out);
-  const code = run(['--live', '--out', report, ...args], sink, {
-    ...fx, cases, runAgent, model: 'fake-model', effort: 'high'
+  let log = '';
+  const code = run(['--live', '--out', report, ...args], { write: text => { log += text; } }, {
+    ...fx, cases, runAgent, skillsFor, model: 'fake-model', effort: 'high'
   });
+  assert.ok(fs.existsSync(path.join(report, 'results.json')), `no report, exit ${code}: ${log}`);
   assert.deepEqual(fs.readdirSync(fx.tempDir), []);
   return {
     code,
     report,
-    results: fs.existsSync(report) ? JSON.parse(fs.readFileSync(path.join(report, 'results.json'), 'utf8')) : null
+    results: JSON.parse(fs.readFileSync(path.join(report, 'results.json'), 'utf8'))
   };
 }
 
@@ -123,9 +126,92 @@ test('lists an offline plan and refuses invalid selectors before setup', { timeo
   assert.equal(main(['--dry-run', '--case', 'export', '--repeat', '2'], out, deps), 0);
   for (const argv of [
     ['--repeat', '0'], ['--repeat', '-1'], ['--repeat', '11'], ['--repeat', 'no'],
-    ['--repeat'], ['--case', 'missing'], ['--wat'], ['--live', '--dry-run']
+    ['--repeat'], ['--case', 'missing'], ['--wat'], ['--live', '--dry-run'],
+    ['--baseline'], ['--baseline', '--live'], ['--baseline', 'a', '--baseline', 'b']
   ]) assert.equal(main(argv, out, deps), 2, argv.join(' '));
   assert.equal(main([], out, { ...deps, cases: [] }), 2);
+});
+
+test('labels an effect only when repeats and a single changed component support it', () => {
+  const tally = (wins, ties, regressions, invalid = 0) => ({ wins, ties, regressions, invalid });
+  const one = ['skills/god'];
+  for (const [counts, components, verdict, reason] of [
+    [tally(2, 1, 0), one, 'helped', /2 wins/],
+    [tally(0, 0, 2), one, 'hurt', /2 regressions/],
+    [tally(0, 1, 0), one, 'no observed effect', /1 valid pair\b/],
+    [tally(0, 3, 0), ['cli', 'skills/god'], 'no observed effect', /3 valid pairs/],
+    [tally(1, 0, 0), one, 'confounded', /one pair/],
+    [tally(0, 2, 1), one, 'confounded', /one pair/],
+    [tally(2, 0, 1), one, 'confounded', /both directions/],
+    [tally(3, 0, 0), ['cli', 'skills/god'], 'confounded', /2 components/],
+    [tally(3, 0, 0), [], 'confounded', /Nothing this case uses/],
+    [tally(0, 0, 0, 2), one, 'not measured', /No valid pair/]
+  ]) {
+    const effect = effectOf(counts, components);
+    assert.equal(effect.verdict, verdict, JSON.stringify([counts, components]));
+    assert.match(effect.reason, reason);
+  }
+  assert.deepEqual(componentsOf([
+    'skills/god/SKILL.md', 'skills/god/agents/openai.yaml', 'agents/god-reviewer.md', 'lib/cli.js', 'bin/godpowers.js', 'package.json'
+  ]), ['agents/god-reviewer', 'cli', 'skills/god']);
+});
+
+test('counts only the files a case loads as components in use', () => {
+  const files = [
+    'agents/god-reviewer.md', 'lib/cli.js', 'skills/god-ship/SKILL.md', 'skills/god/SKILL.md', 'skills/god-status/agents/openai.yaml'
+  ];
+  assert.deepEqual(usedBy('god', files, skillsFor), ['cli', 'skills/god']);
+  assert.deepEqual(usedBy('god-status', files, skillsFor), ['cli']);
+  assert.deepEqual(usedBy('god', ['skills/god/agents/openai.yaml'], skillsFor), []);
+  assert.deepEqual(usedBy('god', [], skillsFor), []);
+  assert.deepEqual(usedBy('god', files), componentsOf(files), 'an adapter without a skill list counts everything');
+});
+
+test('compares any chosen baseline and reports what changed', { timeout }, t => {
+  const fx = fixture(t);
+  const skill = path.join(fx.source, 'skills', 'god', 'SKILL.md');
+  fs.writeFileSync(path.join(fx.source, 'agents', 'candidate.txt'), 'candidate\n');
+  fs.appendFileSync(skill, '\nOne more line.\n');
+  git(fx.source, fx.env, 'commit', '-qam', 'one skill edit');
+  const next = git(fx.source, fx.env, 'rev-parse', 'HEAD');
+  const agent = args => {
+    const result = verify(args);
+    const edited = fs.readFileSync(path.resolve(path.dirname(args.cli), '..', 'skills', 'god', 'SKILL.md'), 'utf8').includes('One more line.');
+    if (!edited) fs.writeFileSync(path.join(args.cwd, 'tracked'), 'different');
+    return result;
+  };
+  // Only the /god case loads the edited skill, so equal wins elsewhere are chance.
+  const { code, results, report } = live(fx, agent, {
+    args: ['--baseline', fx.head, '--repeat', '2'],
+    cases: [projectCase(), projectCase({ id: 'catch-up', skill: 'god-status' })]
+  });
+  assert.equal(code, 0);
+  assert.deepEqual(results.versions, { baseline: fx.head, candidate: next });
+  assert.equal(results.refs.baseline, fx.head);
+  assert.deepEqual(results.changes, { components: ['skills/god'], files: ['skills/god/SKILL.md'] });
+  const wins = { wins: 2, ties: 0, regressions: 0, invalid: 0 };
+  assert.deepEqual(results.summary.byCase, { export: wins, 'catch-up': wins });
+  assert.equal(results.summary.effects.export.verdict, 'helped');
+  assert.equal(results.summary.effects['catch-up'].verdict, 'confounded');
+  const summary = fs.readFileSync(path.join(report, 'summary.md'), 'utf8');
+  assert.match(summary, /Changed components: skills\/god/);
+  assert.match(summary, /\| export \| helped \| 2 wins/);
+  assert.match(summary, /\| catch-up \| confounded \| Nothing this case uses/);
+
+  let message = '';
+  const never = () => assert.fail('agent ran after preflight failure');
+  for (const ref of ['v7.8.0', 'tags/v7.8.0', 'refs/tags/v7.8.0']) {
+    message = '';
+    assert.equal(main(['--live', '--baseline', ref], { write: value => { message += value; } },
+      { ...fx, baselineSha: next, cases: [projectCase()], runAgent: never }), 2);
+    assert.match(message, /Expected baseline .*v7\.8\.0/, 'naming the default release keeps its pin');
+  }
+  message = '';
+  assert.equal(main(['--baseline', 'some-ref'], { write: value => { message += value; } }, { cases: [projectCase()] }), 0);
+  assert.match(message, /some-ref versus HEAD/);
+  message = '';
+  assert.equal(main([], { write: value => { message += value; } }, { cases: [projectCase()] }), 0);
+  assert.match(message, /v7\.8\.0 versus HEAD/);
 });
 
 test('archives the exact refs, isolates pairs, alternates order, and reports wins', { timeout }, t => {
@@ -194,7 +280,7 @@ test('archives the exact refs, isolates pairs, alternates order, and reports win
 test('pins the checkout judge across both trials when its working copy changes', { timeout }, t => {
   const fx = fixture(t, { brokenStatus: true });
   const harness = path.join(fx.root, 'harness');
-  git(fx.source, fx.env, 'clone', '-q', '--branch', 'v7.3.0', fx.source, harness);
+  git(fx.source, fx.env, 'clone', '-q', '--branch', 'v7.8.0', fx.source, harness);
   fs.appendFileSync(path.join(harness, 'package.json'), '\n');
   git(harness, fx.env, 'add', 'package.json');
   git(harness, fx.env, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'judge');

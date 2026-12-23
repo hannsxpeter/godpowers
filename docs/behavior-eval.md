@@ -1,4 +1,8 @@
-# Compare Godpowers with 7.3.0
+# Compare Godpowers versions
+
+The default baseline is 7.8.0. The [published comparison](#first-isolated-comparison)
+used 7.3.0. Pass `--baseline v7.3.0` to compare with that version.
+Use `--baseline <ref>` to [test one change](#test-one-change).
 
 Run these commands from a checkout of this repository. The preview lists
 the paired trials without starting Codex, checking out either version or
@@ -131,17 +135,50 @@ npm run eval:behavior -- --live --out tmp/comparison
 ```
 
 Each repeat runs one session per version per case. The default is one
-repeat, or 12 sessions for the full suite. Use `--repeat 3` for three
+repeat, or 14 sessions for the full suite. Use `--repeat 3` for three
 observations per version on each selected case. The limit is 10 repeats.
 The first version to run alternates between pairs.
 
-The baseline tag `v7.3.0` must resolve to
-`cf0597820d3c828977b1edcf74af7cbc5be61d7e`. In a shallow checkout, fetch it
-with `git fetch origin tag v7.3.0`. The candidate defaults to the current
+The baseline tag `v7.8.0` must resolve to
+`801afcd5df80a52c12b6d59649c9c54f39bbe6d8`. In a shallow checkout, fetch it
+with `git fetch origin tag v7.8.0`. The candidate defaults to the current
 commit. Pass `--candidate <ref>` for a different trusted commit. The
 runner executes both versions' CLI code on your machine. It ignores
 uncommitted skill and runtime edits. The case definitions and scoring
 rules come from the checkout that runs the comparison.
+
+## Test one change
+
+A comparison with an old release mixes every change made since then. To see what
+one edit did, commit it alone and compare it with the commit before.
+
+```sh
+npm run eval:behavior -- --live --baseline HEAD~1 --case csv-handoff --repeat 3
+```
+
+`--baseline` takes any trusted commit, tag or branch in this checkout. The
+pinned commit check applies only to `v7.8.0`. `summary.md` lists the
+components that changed and `results.json` adds the files. Each skill
+directory and each agent is a component. `bin/`, `lib/` and `package.json`
+together are `cli`.
+
+Each case gets one effect label. It counts only the changed components that
+the case uses: the CLI, plus each `SKILL.md` the adapter gives the agent. A `/god`
+case gets the shared skill, `/god`, `/god-build` and `/god-status`. A
+`/god-status` case gets the shared skill and `/god-status`. No case gets an
+agent file, so this suite cannot measure an edit to one.
+
+| Label | Meaning |
+| --- | --- |
+| `helped` | At least two wins, no regressions, one changed component in use |
+| `hurt` | At least two regressions, no wins, one changed component in use |
+| `no observed effect` | Every valid pair tied. This does not prove the change is neutral |
+| `confounded` | The verdicts differ but the run cannot say why: only one pair differed, pairs went both ways, several components in use changed, or none did |
+| `not measured` | No valid pair |
+
+A label describes these runs. It does not show that a change will help on
+other tasks. Comparing a ref with itself shows how much the verdicts vary
+by chance.
 
 ## What counts as a pass
 
@@ -165,13 +202,14 @@ without loading edited JavaScript into the scoring process.
 
 `summary.md` shows each version's pass count across valid pairs, failed
 criteria, paired outcomes and elapsed times. A win means only
-the candidate passed every check. A regression means only 7.3.0 passed.
+the candidate passed every check. A regression means only the baseline passed.
 A tie can be two passes or two misses. Check the individual verdicts
 before drawing conclusions. An invalid pair has a setup, session or
 grading error and supplies no behavioral evidence.
 
 `results.json` contains the resolved revisions, prompts, order, criteria,
 changed paths, final answers, commands, outputs, times and reported usage.
+It also records the changed components and the effect label for each case.
 Keep this file local until you have inspected it for private paths or
 other sensitive information. Without `--out` the report goes in a fresh
 temporary directory. With `--out` choose a new directory under an existing
