@@ -14,14 +14,15 @@ updated: 2026-12-23
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
-- The evaluation scripts can compare any two commits, default to 7.8.0 and label what one change did. This is repository tooling with no npm release. No live comparison has run with it yet.
+- 7.8.1 updates the documentation and versions and keeps CLI behavior unchanged. Private vulnerability reporting is on in GitHub.
+- The evaluation scripts can compare any two commits, default to 7.8.0 and label what one change did. This is repository tooling outside the npm package. No live comparison has run with it yet.
 - Released 7.8.0 from 801afcd. A fresh reviewer can share a provider and model with the builders. The public npm contents matched a clean tag build. The registry signature, build attestation and fresh install passed.
 - Updated the global CLI and the Claude Code and Codex runtimes to 7.8.0. Updated the review wording in the existing host profiles in place. Local hook rules and agent presets are unchanged.
 - PR #120 delivered linked requirements, project memory, impact analysis, durable handoffs, optional Councils and package repeatability. The [implementation plan](PLAN.md) records the checks and review history.
 - A [live trial](../docs/behavior-eval.md#live-godpowers-770-trial-in-codex-and-claude-code) exercised all four roles across Codex and Claude Code. Both review and audit paths rejected incomplete or stale evidence and passed on the corrected tree.
 
 ## Next
-- Say consistently in the README, CLI help, ARCHITECTURE.md and audit role that the host checks reviewer independence, not the CLI.
+- Say in the CLI help that the lead checks reviewer independence in the host. The README, ARCHITECTURE.md and audit role now say so.
 - Keep failing test names in verify records. A TAP tail can lose them.
 - Recheck native startup and prompt context delivery when Grok Build changes its hook support.
 

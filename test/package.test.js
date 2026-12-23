@@ -146,6 +146,7 @@ test('version numbers agree across the package, plugin, marketplace, and changel
   assert.equal(market.plugins[0].version, pkg.version);
   assert.equal(market.plugins[0].name, plugin.name);
   const readme = readText('README.md');
+  assert.ok(readme.includes(`[![Release ${pkg.version}]`), 'release badge label');
   assert.ok(readme.includes(`/badge/release-v${pkg.version}-`), 'release badge version');
   assert.ok(readme.includes(`/releases/tag/v${pkg.version})`), 'release badge link');
   const series = pkg.version.split('.').slice(0, 2).join('.');
@@ -154,6 +155,7 @@ test('version numbers agree across the package, plugin, marketplace, and changel
   const example = readText('docs/reference.md').replace(/\r\n/g, '\n');
   const folder = `godpowers-${pkg.version}`;
   assert.ok(example.includes(`--branch v${pkg.version} https://github.com/hannsxpeter/godpowers.git ${folder}\ncd ${folder}\n`), 'install from the current tag');
+  assert.ok(readText('CONTRIBUTING.md').split(/\r?\n/).includes(`from=${pkg.version}`), 'rollback example starts from this version');
   assert.match(readText('CHANGELOG.md'), new RegExp(`## \\[${pkg.version.replace(/\./g, '\\.')}\\]`));
   assert.equal(pkg.dependencies, undefined, 'no production dependencies');
 });

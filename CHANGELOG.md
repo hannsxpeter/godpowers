@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-These changes affect the repository's evaluation scripts. The npm package is
-unchanged.
+## [7.8.1] - 2026-12-23
+
+CLI behavior is unchanged. The npm package has updated documentation and
+audit role wording. The evaluation changes are in the repository only.
 
 ### Added
 
@@ -22,6 +24,12 @@ unchanged.
 - The A/B harness creates each worktree under a random name in the system
   temporary directory, so its path does not name the arm. The guide explains
   how to keep the logs and `.godpowers/` away from the reviewer.
+- The README and architecture guide say that the lead checks in the host that
+  a reviewer or auditor built none of the change. The CLI checks the format
+  and consistency of reported identities. The audit role asks for a session
+  separate from every builder and reports when that cannot be verified.
+- The reference describes current behavior without old version labels and
+  lists more CLI options and hosts. The rollback example uses current versions.
 
 ## [7.8.0] - 2026-12-22
 
@@ -319,8 +327,7 @@ users keep `godpowers@godpowers`.
 
 Verdicts you can paste, reviews that say who judged and how far the change
 grew, a warning when the target branch moved on, descriptions that say when to
-use a skill, and unattended runs. Several ideas come from tstack
-(github.com/t3dotgg/tstack, MIT, by Theo Browne); see INSPIRATION.md.
+use a skill, and unattended runs.
 
 ### Added
 

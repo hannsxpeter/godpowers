@@ -14,8 +14,8 @@ follow the [6.x migration guide](migrating-from-6.md).
 Use `doctor` to compare the CLI version with the copies installed for
 Claude Code and Codex. For other hosts, it checks which files are present.
 Check the host's own list to confirm it loaded the skills and agents.
-The nine skills are the eight commands and one shared skill. From 7.4.0,
-the four hook events are `SessionStart`, `UserPromptSubmit`, `PreToolUse`
+The nine skills are the eight commands and one shared skill.
+The four hook events are `SessionStart`, `UserPromptSubmit`, `PreToolUse`
 and `Stop`. Check trust separately in Codex with `/hooks`. The CLI can
 report registration even when a hook still needs approval.
 
@@ -34,8 +34,8 @@ grok inspect
 In the inspection output, check folder trust, Claude compatibility and all
 four Godpowers hooks. The `PreToolUse` matcher should be `Bash`.
 
-Grok Build 2.0.15 ignores context returned directly by `SessionStart` and
-`UserPromptSubmit`. On macOS and Linux, Godpowers delivers the project
+In tests, Grok Build 2.0.15 ignored context returned directly by
+`SessionStart` and `UserPromptSubmit`. On macOS and Linux, Godpowers delivers the project
 brief and any changes since the last prompt through the first eligible
 shell call. The model sees that context after choosing the command.
 If no shell call carries it, `Stop` can continue the turn once with the
@@ -46,10 +46,10 @@ A denied commit stays blocked. With the gate off, there is no Stop fallback.
 
 If Grok Build stops showing reminders after an interrupted hook, update
 the imported hooks with `npx -y @hxp-tools/godpowers@latest --claude --global`
-and restart Grok Build. Version 7.5.4 uses a private named pipe to detect
-when the previous hook has exited. The first prompt after the upgrade
-starts a new comparison for that session. The saved project notes and
-verification records stay in place.
+and restart Grok Build. The hooks use a private named pipe to detect
+when the previous hook has exited. The first prompt after an upgrade from
+7.5.3 or earlier starts a new comparison for that session. The saved
+project notes and verification records stay in place.
 
 ### OpenCode
 
@@ -107,6 +107,14 @@ both provider installs in that scope. Add `--codex` or `--claude` to remove
 just one. `doctor` lists global installs under the providers. Hook execution
 depends on the provider session and its trust settings.
 
+### Other hosts
+
+These flags install the skills as flat files and the agents, without hooks:
+`--windsurf`, `--gemini`, `--copilot`, `--augment`, `--trae`, `--cline`,
+`--kilo`, `--antigravity`, `--qwen`, `--codebuddy` and `--pi`. Add `--global`
+or `--local` as above. `--all` installs every host, including Claude Code
+and Codex with their hooks.
+
 ### Install from a tag
 
 To use a specific release before it reaches npm, clone its tag into a
@@ -115,8 +123,8 @@ checks the result. The installer runs directly from source with Node.js 18
 or later.
 
 ```bash
-git clone --depth 1 --branch v7.8.0 https://github.com/hannsxpeter/godpowers.git godpowers-7.8.0
-cd godpowers-7.8.0
+git clone --depth 1 --branch v7.8.1 https://github.com/hannsxpeter/godpowers.git godpowers-7.8.1
+cd godpowers-7.8.1
 node bin/godpowers.js --version
 node bin/godpowers.js --claude --codex --global
 node bin/godpowers.js doctor
@@ -299,14 +307,17 @@ network. Elsewhere they use `npx -y @hxp-tools/godpowers@7`. You can run the com
 directly too:
 
 ```text
-godpowers init [--verify "<cmd>"] [--goal "<text>"] [--no-agents-md]
+godpowers init [--name "<project>"] [--verify "<cmd>"] [--goal "<text>"] [--no-agents-md]
 godpowers migrate [--dry-run]           6.x layout to 7.x; archives, backs up instruction files
 godpowers clean [--dry-run]             remove 6.x blocks from AGENTS.md, CLAUDE.md, rule files
 godpowers status [--json]               stage, evidence freshness, risks, saved next step
 godpowers status --handoff [--base <ref>] [--json]   saved context, branch, local changes and current evidence
+godpowers status --handoff --proposed-path <path>   preview impact (repeatable)
+godpowers help --workflow               linked evidence and Council protocol
 godpowers verify "<cmd>" [--claim "<text>"]   run a check and record it
 godpowers verify "<cmd>" --force        run even if it already passed on this code
-godpowers fast --expect "<template>" [files...]    run a matching fast check
+godpowers verify "<cmd>" --timeout <seconds>   stop a longer check (default: 900)
+godpowers fast --expect "<template>" [--timeout <seconds>] [--json] [files...]   run a matching fast check (timeout default: 120)
 godpowers fast --hook --expect "<template>"        check an edited file
 godpowers verify --waive "<reason>"     record that no automated check covers this code
 godpowers fingerprint [--json]          capture the worktree before reviewing
@@ -318,7 +329,9 @@ godpowers record review ... --dismiss "<finding>: <reason>"   (repeatable)
 godpowers record review ... --correction "<scope>: <observation>"   (repeatable)
 godpowers record review ... --builder <identity>   repeat for each distinct builder
 godpowers record review ... --base <ref>   store the change size for the growth warning
-godpowers reviews [--json]              review rounds since the last pass
+godpowers record review --pass ... --covers <token>   link a requirement (repeatable)
+godpowers record review|harden --round-stdin ... --base <commit>   record a Council or tracked round
+godpowers reviews [--base <ref>] [--json]   review rounds since the last pass
 godpowers reviews --corrections [--json]   repeated observations across reviews
 godpowers verdict [--base <ref>] [--json]   check, review, security, open risks, to paste
 godpowers stats [--json]                check runs, recovery time, review rounds
@@ -329,6 +342,9 @@ godpowers lint [--notes] [--json]       validate .godpowers/ files
 godpowers doctor [--json] [--local]     installed hosts and hooks, or project OpenCode files
 godpowers budget [--json]               prompt size of the shipped skills and agents
 ```
+
+Add `--project <path>` to use a project other than the nearest directory with
+`.godpowers/`. `godpowers --help` shows the installer's host flags and `--all`.
 
 `verify` requires an explicit command. Read the declared check and any scripts
 it invokes first. A bare `verify` exits 2 without running project code.
@@ -549,7 +565,7 @@ the required checks and rounds.
 
 ### Recording a review
 
-In 7.5, capture the project fingerprint **before** giving the change to
+Capture the project fingerprint **before** giving the change to
 a reviewer. Save the value with the review request. `fingerprint --json`
 returns it in `tree`. This includes uncommitted and untracked files that
 Git reports, and excludes `.godpowers/`, just like `verify`.
@@ -698,8 +714,8 @@ task outcome and an outstanding review at the same time.
 
 ### Handoffs
 
-Run `godpowers status --handoff` with 7.4.0 or later to inspect a task
-before picking it up in another session.
+Run `godpowers status --handoff` to inspect a task before picking it up
+in another session.
 The report combines the first lines of Goal, Now and Next with the current
 branch, HEAD, local changes, evidence and risk counts. The saved next step
 can be out of date. Check recent commits and the working files before
@@ -718,7 +734,7 @@ from observations about the checkout. Plain `status --json` calls the
 same suggestion `next`. Outside a v7 project the handoff returns only the
 layout.
 
-In 7.5, the handoff also explains why work stopped. For example, add
+The handoff also explains why work stopped. For example, add
 these optional fields to the existing frontmatter of `STATE.md` when
 the owner needs to make a choice. Remove or update both when it is resolved.
 
@@ -879,7 +895,7 @@ verification results and diff size.
   records are backed by an executed command.
 - The evidence chain detects hand edits. It cannot stop someone who rewrites
   the whole file and recomputes every digest.
-- Hooks exist only on Claude Code and Codex. On other hosts the gates are
-  instructions.
+- Hooks are installed only for Claude Code and Codex. Grok Build imports the
+  Claude Code hooks. On other hosts the gates are instructions.
 - See [limits of the published results](../README.md#limits) for what the
-  comparisons cover and the current production usage disclosure.
+  comparisons cover.

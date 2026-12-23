@@ -59,10 +59,10 @@ Knowing this helps you judge the risks.
   The four installed hooks never invoke these checks. Enable the optional
   per-edit hook only for a trusted project.
 - **The evidence ledger** stores the last 3,000 characters of each check's
-  output. Common secret shapes (GitHub, OpenAI, Stripe, Slack, AWS, and npm
-  tokens, JWTs, private keys, credentials in URLs, bearer headers, and
-  `password=` style values) are masked before writing, but masking is not
-  exhaustive. Do not print secrets in test output.
+  output. Common secret shapes (GitHub, OpenAI, Stripe, Slack, AWS, Google,
+  and npm keys and tokens, JWTs, private keys, credentials in URLs, bearer
+  headers, and `password=` style values) are masked before writing, but
+  masking is not exhaustive. Do not print secrets in test output.
 - **Tamper evidence** is not tamper proofing. The digest chain detects hand
   edits to the ledger. Anyone who can rewrite the whole file can recompute it.
 

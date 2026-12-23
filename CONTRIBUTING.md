@@ -69,8 +69,9 @@ Say what changed and why in the body when it is not obvious.
 
 1. Update the version in `package.json`, both root version fields in
    `package-lock.json`, `.claude-plugin/plugin.json` and
-   `.claude-plugin/marketplace.json`, the README release badge and link, and
-   the tagged installation example in `docs/reference.md`.
+   `.claude-plugin/marketplace.json`, the README release badge and link,
+   the tagged installation example in `docs/reference.md` and the rollback
+   example below.
    Move the release notes from `[Unreleased]` to their dated CHANGELOG entry.
 2. Record `npm test` with `node bin/godpowers.js verify "npm test"` and run
    `npm run release:check`. Run `node bin/godpowers.js gate ship` before
@@ -138,11 +139,11 @@ retry the clean install before creating the GitHub release.
 
 Back up settings, custom agents and hooks first. Set `from` to the
 installed version and `to` to the release you want to restore. Keep only
-the flags for the hosts you use. This example rolls back from 7.7.0 to 7.6.0.
+the flags for the hosts you use. This example rolls back from 7.8.1 to 7.8.0.
 
 ```bash
-from=7.7.0
-to=7.6.0
+from=7.8.1
+to=7.8.0
 npx -y "@hxp-tools/godpowers@$from" --claude --codex --grok-build --antigravity --global --uninstall
 npx -y "@hxp-tools/godpowers@$to" --claude --codex --grok-build --antigravity --global
 npx -y "@hxp-tools/godpowers@$to" doctor
@@ -164,7 +165,8 @@ Dependabot is enabled. Merge its pull requests rather than adding npm
 
 `test-exclude@8.0.0` requires `glob` 13 and `minimatch` 10. Fixes for
 the dependency advisories require `glob` 14.0.6 or later and `minimatch` 11.0.8
-or later. The overrides apply only to that version of `test-exclude`.
+or later. The `overrides` in `package.json` set 14.0.9 and 11.0.14 as the
+minimums, only for that version of `test-exclude`.
 When updating `c8`, check `npm ls glob minimatch`, remove the overrides
 if the resolved dependencies are patched, and run `npm run release:check`.
 
