@@ -6,7 +6,7 @@ const path = require('path');
 
 const hooks = require('../lib/hooks');
 const evidence = require('../lib/evidence');
-const { git, tempDir, write, stateText, v7Repo, isolateHookFiles, allowSlowGit } = require('./helpers');
+const { git, tempDir, write, stateText, v7Repo, isolateHookFiles, allowSlowSpawns } = require('./helpers');
 
 test.beforeEach(isolateHookFiles);
 
@@ -69,7 +69,7 @@ test('session-start keeps the project brief when baseline storage is unavailable
 test('session-start flags an older saved Next without claiming the step is finished', t => {
   const root = v7Repo({ next: ['Check the export.'] });
   const id = sessionId();
-  allowSlowGit(t);
+  allowSlowSpawns(t);
   write(root, 'src/app.js', 'module.exports = 2;\n');
   git(root, 'commit', '-qam', 'change the export');
   const brief = run('session-start', { cwd: root, session_id: id });

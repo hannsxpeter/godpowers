@@ -1,11 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { v7Repo, run, write, git, read, allowSlowGit, BUILDER } = require('./helpers');
+const { v7Repo, run, write, git, read, allowSlowSpawns, BUILDER } = require('./helpers');
 const evidence = require('../lib/evidence');
 const gitTools = require('../lib/git');
 
-test.beforeEach(allowSlowGit);
+test.beforeEach(allowSlowSpawns);
 
 function fixture(t) {
   const root = v7Repo({ stage: 'done' });

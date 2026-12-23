@@ -24,7 +24,6 @@ Keep Godpowers a small, verified core: durable project state, checks bound to ex
 
 ## Next
 - Release the Devin and Antigravity installer change.
-- Make the Grok context tests independent of the 250 ms Git deadline. They can fail on a busy machine.
 - Say in the CLI help that the lead checks reviewer independence in the host. The README, ARCHITECTURE.md and audit role now say so.
 - Keep failing test names in verify records. A TAP tail can lose them.
 - Recheck native startup and prompt context delivery when Grok Build changes its hook support.

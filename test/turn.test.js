@@ -8,14 +8,14 @@ const { spawnSync } = require('node:child_process');
 
 const hooks = require('../lib/hooks');
 const { stateTemplate } = require('../lib/templates');
-const { allowSlowGit } = require('./helpers');
+const { allowSlowSpawns } = require('./helpers');
 
 const turnTest = (name, body) => test(name, {
   skip: typeof process.getuid !== 'function' ? 'requires Unix temp directory permissions' : false
 }, body);
 
 function fixture(t) {
-  allowSlowGit(t);
+  allowSlowSpawns(t);
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gp-turn-test-')));
   const root = path.join(base, 'project');
   const temp = path.join(base, 'temp');

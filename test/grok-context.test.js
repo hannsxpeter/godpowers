@@ -8,7 +8,7 @@ const path = require('node:path');
 
 const hooks = require('../lib/hooks');
 const status = require('../lib/status');
-const { git, isolateHookFiles, stateText, v7Repo, write } = require('./helpers');
+const { allowSlowSpawns, git, isolateHookFiles, stateText, v7Repo, write } = require('./helpers');
 
 const grokTest = process.getuid ? test : test.skip;
 const sessionId = 'grok-session';
@@ -35,6 +35,7 @@ function makeFifo(file) {
 
 function fixture(t) {
   isolateHookFiles(t);
+  allowSlowSpawns(t);
   function project() {
     const root = v7Repo();
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
