@@ -14,7 +14,7 @@ updated: 2026-12-23
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
-- 7.8.1 updates the documentation and versions and keeps CLI behavior unchanged. Private vulnerability reporting is on in GitHub.
+- Released 7.8.1 from 426022b. It brings the documentation in line with the code and keeps CLI behavior unchanged. The public npm archive is identical to a clean tag build. The registry signature, build attestation and fresh install passed. Private vulnerability reporting is on in GitHub. The local host installs are still on 7.8.0.
 - The evaluation scripts can compare any two commits, default to 7.8.0 and label what one change did. This is repository tooling outside the npm package. No live comparison has run with it yet.
 - Released 7.8.0 from 801afcd. A fresh reviewer can share a provider and model with the builders. The public npm contents matched a clean tag build. The registry signature, build attestation and fresh install passed.
 - Updated the global CLI and the Claude Code and Codex runtimes to 7.8.0. Updated the review wording in the existing host profiles in place. Local hook rules and agent presets are unchanged.
