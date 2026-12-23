@@ -192,3 +192,9 @@ Context: The owner directed that each session keep its work on one provider. The
 Decision: Define independence as a fresh session that built none of the change. Stop comparing reviewer and builder providers and models. Keep the identity format, the builder list and the fingerprint requirements. This replaces the provider and model comparison under "Require declared identities on new review and security passes" (2026-12-18).
 Why: The CLI only sees declarations and cannot observe sessions. The host checks the separation, as it already does for audits.
 Scope: Review passes and Council assessments. A same-provider review gives up the second opinion of a different model.
+
+## 2026-12-23: Attribute evaluation results to one change
+Context: The behavioral suite always compared with 7.3.0, which mixes every later change. The A/B worktree path named the arm to its reviewer.
+Decision: Compare with 7.8.0 by default and accept any `--baseline`. Label a case helped or hurt only when two pairs agree, none disagree and one component the case uses changed. Give A/B worktrees random names outside the output directory.
+Why: Harness2 research treats bundled or single-run differences as confounded. Its per-task improvement loop is excluded because it adds runs to every task and has no ground-truth check.
+Scope: Repository evaluation scripts. The shipped CLI, skills and gates are unchanged. Published results keep their 7.3.0 label.

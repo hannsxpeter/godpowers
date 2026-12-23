@@ -140,9 +140,13 @@ function planRuns(config) {
 function runOne(run, config, outDir, { keep = false } = {}) {
   const { task, armName, arm, n } = run;
   const slug = `${task.id}-${armName}-${n}`.replace(/[^A-Za-z0-9_.-]/g, '_');
-  const worktree = path.join(outDir, 'worktrees', slug);
+  // The agent and reviewer can see this path, so it must not name the arm.
+  const worktree = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'trial-')));
   const add = sh(`git worktree add --detach ${shellQuote(worktree)} ${shellQuote(task.ref || 'HEAD')}`, { cwd: task.repo });
-  if (add.exit !== 0) throw new Error(`git worktree add failed for ${slug}: ${add.stderr.trim()}`);
+  if (add.exit !== 0) {
+    fs.rmSync(worktree, { recursive: true, force: true });
+    throw new Error(`git worktree add failed for ${slug}: ${add.stderr.trim()}`);
+  }
   try {
     const setupExits = [];
     if (task.setup) setupExits.push(sh(task.setup, { cwd: worktree, timeoutMs: 30 * 60 * 1000 }).exit);
@@ -219,7 +223,7 @@ function main(argv = process.argv.slice(2), out = process.stdout) {
     return 0;
   }
   const outDir = path.resolve(opts.out || path.join(os.tmpdir(), `godpowers-ab-${Date.now()}`));
-  fs.mkdirSync(path.join(outDir, 'worktrees'), { recursive: true });
+  fs.mkdirSync(outDir, { recursive: true });
   const results = [];
   for (const run of runs) {
     out.write(`running ${run.task.id} / ${run.armName} #${run.n}\n`);

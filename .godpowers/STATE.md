@@ -6,7 +6,7 @@ verify: npm test
 risk: lib/cli.js, lib/evidence.js, lib/gate.js, lib/install.js, lib/risk.js, lib/status.js
 fast: node scripts/check-text.js
 docs: README.md, CHANGELOG.md, CONTRIBUTING.md, ARCHITECTURE.md, SECURITY.md, INSPIRATION.md, CODE_OF_CONDUCT.md, docs/**
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 # godpowers
 
@@ -14,6 +14,7 @@ updated: 2026-12-22
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
+- The evaluation scripts can compare any two commits, default to 7.8.0 and label what one change did. This is repository tooling with no npm release. No live comparison has run with it yet.
 - Released 7.8.0 from 801afcd. A fresh reviewer can share a provider and model with the builders. The public npm contents matched a clean tag build. The registry signature, build attestation and fresh install passed.
 - Updated the global CLI and the Claude Code and Codex runtimes to 7.8.0. Updated the review wording in the existing host profiles in place. Local hook rules and agent presets are unchanged.
 - PR #120 delivered linked requirements, project memory, impact analysis, durable handoffs, optional Councils and package repeatability. The [implementation plan](PLAN.md) records the checks and review history.

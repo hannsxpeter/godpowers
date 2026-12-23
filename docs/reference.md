@@ -867,7 +867,7 @@ quickly belongs in `verify`, not in a per-edit hook.
 
 ## Measure it yourself
 
-The [behavioral suite](behavior-eval.md) compares two versions on six
+The [behavioral suite](behavior-eval.md) compares two versions on seven
 tasks. The [A/B harness](ab-eval.md) compares work with and without
 Godpowers in separate Git worktrees. It records tokens, cost, time,
 verification results and diff size.

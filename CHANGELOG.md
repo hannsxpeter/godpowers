@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+These changes affect the repository's evaluation scripts. The npm package is
+unchanged.
+
+### Added
+
+- `npm run eval:behavior -- --baseline <ref>` sets the version to compare
+  against. Reports list the changed components and label each case `helped`,
+  `hurt`, `no observed effect`, `confounded` or `not measured`.
+
+### Changed
+
+- The behavioral suite compares with 7.8.0 by default instead of 7.3.0.
+- The A/B harness creates each worktree under a random name in the system
+  temporary directory, so its path does not name the arm. The guide explains
+  how to keep the logs and `.godpowers/` away from the reviewer.
+
 ## [7.8.0] - 2026-12-22
 
 ### Changed

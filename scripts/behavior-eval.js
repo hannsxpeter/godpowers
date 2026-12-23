@@ -6,13 +6,13 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 
-const BASELINE = 'v7.3.0';
-const BASELINE_SHA = 'cf0597820d3c828977b1edcf74af7cbc5be61d7e';
+const BASELINE = 'v7.8.0';
+const BASELINE_SHA = '801afcd5df80a52c12b6d59649c9c54f39bbe6d8';
 const MAX_REPEAT = 10;
 const RUNTIME_PATHS = ['bin', 'lib', 'skills', 'agents', 'package.json'];
 const HARNESS_ROOT = path.resolve(__dirname, '..');
 const JUDGE_PATHS = ['bin', 'lib', 'package.json'];
-const USAGE = 'Usage: node scripts/behavior-eval.js [--live | --dry-run] [--case ID] [--repeat N] [--candidate REF] [--out NEW_DIR]';
+const USAGE = 'Usage: node scripts/behavior-eval.js [--live | --dry-run] [--case ID] [--repeat N] [--baseline REF] [--candidate REF] [--out NEW_DIR]';
 
 function options(argv) {
   const opts = { repeat: 1, candidate: 'HEAD' };
@@ -22,7 +22,7 @@ function options(argv) {
     if (seen.has(flag)) throw new Error(`Repeated option ${flag}`);
     seen.add(flag);
     if (['--help', '--live', '--dry-run'].includes(flag)) opts[flag.slice(2)] = true;
-    else if (['--repeat', '--case', '--candidate', '--out'].includes(flag)) {
+    else if (['--repeat', '--case', '--baseline', '--candidate', '--out'].includes(flag)) {
       const value = argv[++i];
       if (!value || value.startsWith('-')) throw new Error(`${flag} needs a value`);
       opts[flag.slice(2)] = value;
@@ -236,6 +236,48 @@ function counts(pairs) {
   return tally;
 }
 
+/** Changed runtime paths as units a person edits: each skill, each agent, and the CLI. */
+function componentsOf(paths) {
+  return [...new Set(paths.map(rel => {
+    const [top, name] = rel.split('/');
+    if (top === 'skills' && name) return `skills/${name}`;
+    if (top === 'agents' && name) return `agents/${name.replace(/\.md$/, '')}`;
+    return 'cli';
+  }))].sort();
+}
+
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+/** The changed components a case uses: the CLI and each SKILL.md its adapter loads. */
+function usedBy(skill, files, skillsFor) {
+  if (!skillsFor) return componentsOf(files);
+  const loaded = new Set(skillsFor(skill).map(name => `skills/${name}/SKILL.md`));
+  return componentsOf(files.filter(rel => loaded.has(rel) || !/^(?:skills|agents)\//.test(rel)));
+}
+
+/**
+ * What one case's pairs show about the change, given the changed components
+ * that case uses. `helped` and `hurt` need the
+ * same difference in two pairs, none the other way, and one changed component.
+ */
+function effectOf({ wins, ties, regressions }, components) {
+  const differing = wins + regressions;
+  if (!differing) {
+    return ties
+      ? { verdict: 'no observed effect', reason: `The versions tied in ${plural(ties, 'valid pair')}` }
+      : { verdict: 'not measured', reason: 'No valid pair' };
+  }
+  const confounded = reason => ({ verdict: 'confounded', reason });
+  if (!components.length) return confounded('Nothing this case uses changed, so this is chance');
+  if (components.length > 1) return confounded(`${components.length} components changed together`);
+  if (wins && regressions) return confounded('Pairs differed in both directions');
+  if (differing === 1) return confounded('Only one pair differed');
+  const of = `in ${plural(differing + ties, 'valid pair')}`;
+  return wins
+    ? { verdict: 'helped', reason: `${wins} wins ${of}` }
+    : { verdict: 'hurt', reason: `${regressions} regressions ${of}` };
+}
+
 function grouping(pairs, key) {
   const values = [...new Set(pairs.map(pair => pair[key]))];
   return Object.fromEntries(values.map(value => [value, counts(pairs.filter(pair => pair[key] === value))]));
@@ -252,7 +294,7 @@ function failure(arm) {
 }
 
 function markdown(results) {
-  const { versions, judgeSha, agent, summary, pairs } = results;
+  const { versions, changes, judgeSha, agent, summary, pairs } = results;
   const valid = pairs.filter(pair => pair.outcome !== 'invalid');
   const passed = arm => valid.filter(pair => pair[arm].status === 'pass').length;
   const misses = pairs.filter(({ baseline, candidate }) => baseline.status !== 'pass' || candidate.status !== 'pass');
@@ -268,7 +310,8 @@ function markdown(results) {
     `Baseline commit \`${versions.baseline}\``,
     `Candidate commit \`${versions.candidate}\``,
     `Judge commit \`${judgeSha}\``,
-    `Model ${agent.model ?? 'unknown'}, effort ${agent.effort ?? 'unknown'}`, '',
+    `Model ${agent.model ?? 'unknown'}, effort ${agent.effort ?? 'unknown'}`,
+    `Changed components: ${changes.components.map(markdownCell).join(', ') || 'none'}`, '',
     'A win means only the candidate passed every criterion. A regression means only the baseline passed.',
     'Ties share the same verdict. Invalid pairs contain an infrastructure or grading failure.', '',
     `Valid pairs passed by version (baseline ${passed('baseline')}/${valid.length}, candidate ${passed('candidate')}/${valid.length})`, '',
@@ -276,6 +319,10 @@ function markdown(results) {
     '| --- | ---: | ---: | ---: | ---: |',
     ...[['All pairs', summary.total], ...Object.entries(summary.byCategory), ...Object.entries(summary.byCase)]
       .map(([name, tally]) => `| ${markdownCell(name)} | ${Object.values(tally).join(' | ')} |`), '',
+    '## Effect by case', '',
+    '| Case | Effect | Why |',
+    '| --- | --- | --- |',
+    ...Object.entries(summary.effects).map(([id, { verdict, reason }]) => `| ${markdownCell(id)} | ${verdict} | ${reason} |`), '',
     '| Case | Repeat | Baseline | Candidate | Outcome | Baseline ms | Candidate ms |',
     '| --- | ---: | --- | --- | --- | ---: | ---: |',
     ...pairs.map(({ id, repeat, baseline, candidate, outcome }) =>
@@ -293,7 +340,8 @@ function main(argv = process.argv.slice(2), out = process.stdout, deps = {}) {
       return 0;
     }
     const planned = plan(deps.cases ?? require('./behavior/cases').cases, opts);
-    const baseline = deps.baseline ?? BASELINE;
+    const pinned = deps.baseline ?? BASELINE;
+    const baseline = opts.baseline ?? pinned;
     if (!opts.live) {
       out.write(`Offline plan for ${baseline} versus ${opts.candidate}\n`);
       for (const { task, repeat, order } of planned) {
@@ -310,9 +358,11 @@ function main(argv = process.argv.slice(2), out = process.stdout, deps = {}) {
       candidate: resolveRef(source, env, 'candidate', opts.candidate)
     };
     const expected = deps.baselineSha ?? BASELINE_SHA;
-    if (versions.baseline !== expected) throw new Error(`Expected baseline ${baseline} to resolve to ${expected}, got ${versions.baseline}`);
+    if (baseline.replace(/^(?:refs\/)?tags\//, '') === pinned && versions.baseline !== expected) throw new Error(`Expected baseline ${baseline} to resolve to ${expected}, got ${versions.baseline}`);
     const runtime = Object.fromEntries(Object.entries(versions).map(([arm, sha]) =>
       [arm, materialize(root, source, env, sha, RUNTIME_PATHS)]));
+    const files = changedPaths(runtime.baseline.files, runtime.candidate.files);
+    const changes = { components: componentsOf(files), files };
     const judgeSha = resolveRef(HARNESS_ROOT, env, 'judge', 'HEAD');
     const judge = materialize(root, HARNESS_ROOT, env, judgeSha, JUDGE_PATHS).cli;
     const adapter = deps.runAgent ? deps : require('./behavior/codex');
@@ -321,6 +371,7 @@ function main(argv = process.argv.slice(2), out = process.stdout, deps = {}) {
     if (opts.out) fs.mkdirSync(dir, { mode: 0o700 });
     const results = {
       versions,
+      changes,
       judgeSha,
       refs: { baseline, candidate: opts.candidate },
       agent: { model: adapter.model ?? null, effort: adapter.effort ?? null },
@@ -336,10 +387,13 @@ function main(argv = process.argv.slice(2), out = process.stdout, deps = {}) {
       }
       row.outcome = outcome(row);
       results.pairs.push(row);
+      const byCase = grouping(results.pairs, 'id');
       results.summary = {
         total: counts(results.pairs),
-        byCase: grouping(results.pairs, 'id'),
-        byCategory: grouping(results.pairs, 'category')
+        byCase,
+        byCategory: grouping(results.pairs, 'category'),
+        effects: Object.fromEntries(results.pairs.map(({ id: key, skill: used }) =>
+          [key, effectOf(byCase[key], usedBy(used, files, adapter.skillsFor))]))
       };
       fs.writeFileSync(path.join(dir, 'results.json'), `${JSON.stringify(results, null, 2)}\n`);
     }
@@ -356,4 +410,4 @@ function main(argv = process.argv.slice(2), out = process.stdout, deps = {}) {
 }
 
 if (require.main === module) process.exitCode = main();
-module.exports = { main };
+module.exports = { main, componentsOf, effectOf, usedBy };

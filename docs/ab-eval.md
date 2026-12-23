@@ -1,6 +1,6 @@
 # A/B harness
 
-For a repeatable comparison against 7.3.0 on the same six small projects,
+For a repeatable comparison of two Godpowers versions on small projects,
 see the [behavioral suite](behavior-eval.md).
 
 `scripts/ab-eval.js` runs the same tasks with and without Godpowers so you can
@@ -61,6 +61,32 @@ saved next to the agent output.
 
 For an objective check, keep an acceptance test the agents never see and copy
 it into the worktree from the task's `verify` command.
+
+## Keep the review blind
+
+Each run gets a worktree with a random name in the system temporary
+directory. The logs in the output directory name the arm, and the default
+output directory is in the same place. Pass `--out` with a directory
+elsewhere to keep them apart. A reviewer with access to your files can still
+find them, so give it no reason or permission to look outside its worktree.
+`results.json` maps each run to its arm and, with `--keep`, to its worktree.
+
+Files can still identify an arm. Before the review, the harness stages the
+whole change to measure it, so the review command must clear project state
+from the index as well as the disk. It is the last step in the worktree:
+
+```json
+"review": "git rm -rfq --cached --ignore-unmatch .godpowers && rm -rf .godpowers && codex exec review --uncommitted"
+```
+
+If `godpowers init` runs in an arm's `setup`, list `.godpowers/` in the
+`.gitignore` committed at the task's `ref`. Otherwise `init` also writes a note in
+`AGENTS.md` and a line in `.gitattributes`, and both identify the arm. If the
+repository tracks `.godpowers/`, both arms show the same deletion.
+
+This hides project state only. Code comments, commit messages or an agent's
+habits can still give an arm away. With `--keep`, the kept worktree lacks
+the removed files.
 
 ## Run
 
