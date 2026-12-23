@@ -371,7 +371,9 @@ Check Git access and private temporary storage, then retry. Outside Git,
 checks can run, but their records cannot satisfy the ship gate.
 
 The command exits non-zero when the check fails and prints only the last
-3,000 characters of output. Quote the command (`verify "pytest -k 'not slow'"`) or
+3,000 characters of output. A failed check also lists and records up to 20
+failing test names from TAP `not ok` lines and Node's spec reporter, even when
+they fell outside that output. Secret shapes are masked. Quote the command (`verify "pytest -k 'not slow'"`) or
 put godpowers options first (`verify --claim x pytest -k "not slow"`).
 Stopping `verify` stops the check too.
 
