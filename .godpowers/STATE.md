@@ -14,8 +14,9 @@ updated: 2026-12-23
 Keep Godpowers a small, verified core: durable project state, checks bound to exact code, an independent reviewer, and gates enforced by hooks in Claude Code and Codex.
 
 ## Now
-- The installer supports Devin (formerly Windsurf) and puts Antigravity files where `agy` reads them. The real `devin` and `agy` listed the roles from disposable global and project installs, and `devin` listed the skills. No live subagent run was made. Version 7.9.0 is prepared, not released.
-- Released 7.8.1 from 426022b. It brings the documentation in line with the code and keeps CLI behavior unchanged. The public npm archive is identical to a clean tag build. The registry signature, build attestation and fresh install passed. Private vulnerability reporting is on in GitHub. The local CLI and the Claude Code and Codex installs are on 7.8.1.
+- Released 7.9.0 from 22f9643 with the Devin and Antigravity installer. The 65 public npm files match the tag. The registry signature, build attestation and fresh install passed. The local CLI and the Claude Code, Codex and Antigravity installs are on 7.9.0.
+- The installer supports Devin (formerly Windsurf) and puts Antigravity files where `agy` reads them. The real `devin` and `agy` listed the roles from disposable global and project installs, and `devin` listed the skills. No live subagent run was made.
+- Released 7.8.1 from 426022b. It brings the documentation in line with the code and keeps CLI behavior unchanged. The public npm archive is identical to a clean tag build. The registry signature, build attestation and fresh install passed. Private vulnerability reporting is on in GitHub.
 - The evaluation scripts can compare any two commits, default to 7.8.0 and label what one change did. This is repository tooling outside the npm package. No live comparison has run with it yet.
 - Released 7.8.0 from 801afcd. A fresh reviewer can share a provider and model with the builders. The public npm contents matched a clean tag build. The registry signature, build attestation and fresh install passed.
 - Updated the global CLI and the Claude Code and Codex runtimes to 7.8.0. Updated the review wording in the existing host profiles in place. Local hook rules and agent presets are unchanged.
@@ -23,7 +24,6 @@ Keep Godpowers a small, verified core: durable project state, checks bound to ex
 - A [live trial](../docs/behavior-eval.md#live-godpowers-770-trial-in-codex-and-claude-code) exercised all four roles across Codex and Claude Code. Both review and audit paths rejected incomplete or stale evidence and passed on the corrected tree.
 
 ## Next
-- Publish 7.9.0 and verify the package.
 - Say in the CLI help that the lead checks reviewer independence in the host. The README, ARCHITECTURE.md and audit role now say so.
 - Keep failing test names in verify records. A TAP tail can lose them.
 - Recheck native startup and prompt context delivery when Grok Build changes its hook support.
