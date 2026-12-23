@@ -38,7 +38,7 @@ skills/<name>/SKILL.md  8 commands plus the shared `godpowers` skill
 agents/<name>.md      4 optional subagents
 hooks/hooks.json      hook registration for the Claude Code plugin
 .claude-plugin/       plugin and marketplace manifests
-scripts/              test runner, text lint, package check, A/B and behavioral evaluations
+scripts/              test runner, text lint, package and Windows checks, evaluations
 test/                 node:test suites
 ```
 
@@ -77,7 +77,7 @@ from this branch.
 | `lint.js` | Structural checks on `.godpowers/` files |
 | `prose.js` | Advisory prose notes for PLAN.md and DECISIONS.md |
 | `status.js` | Status, session brief and opt-in handoff including evidence, a HEAD comparison and an advisory outcome |
-| `hooks.js` | SessionStart, UserPromptSubmit, Stop, and PreToolUse handlers for Claude Code and Codex |
+| `hooks.js` | SessionStart, UserPromptSubmit, Stop, and PreToolUse handlers for Claude Code, Codex and Grok Build |
 | `private-temp.js` | Validate ownership, permissions and file types for hook storage |
 | `turn.js` | Local Git reads and per-session change detection for the prompt hook |
 | `context.js` | The AGENTS.md note and removal of 6.x instruction blocks |
@@ -144,6 +144,8 @@ outside git). A review record may also carry `dismissed`: up to 20 findings of
 harden passes carry `roleVersion: 1` and a `reviewer` identity. A review also
 records a nonempty `builders` array of distinct identities. The CLI checks
 the reported provider, model and effort on write and again in `statusFor`.
+It cannot observe sessions, so the lead checks in the host that the reviewer
+or auditor built none of the change.
 An older or malformed pass cannot satisfy a gate or revive an earlier pass.
 The reports stay readable as history. A
 review record carries `diff` (`{ base, files, added, removed }` against the
@@ -285,7 +287,7 @@ condition. It accepts both `tool_name` and Grok Build's `toolName` on stdin.
   Stop checks for lint errors after HEAD moves, even when a wrapper hides
   the original command. One reminder covers each affected revision and tree.
 
-Grok Build 2.0.15 discards startup and prompt context. On systems with
+In tests, Grok Build 2.0.15 discarded startup and prompt context. On systems with
 a user ID, the event and session ID supplied by Grok select a separate
 private turn marker. Either callback can arrive first. Under a bounded
 lock, they save observation hashes, a pending brief flag and changed
@@ -370,4 +372,4 @@ settings symlinks before writing.
 coverage` enforces 90% line and 75% branch coverage on `lib/`.
 `test/misc.test.js` fails when any skill or agent exceeds its token budget.
 `test/package.test.js` checks that skills, agents, the plugin manifests, the
-changelog, and the README agree.
+changelog, the README, and the install and rollback examples agree.

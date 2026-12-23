@@ -3,7 +3,7 @@
 # Godpowers
 
 [![npm version](https://img.shields.io/npm/v/%40hxp-tools%2Fgodpowers?label=npm&labelColor=101722&color=69edb8)](https://www.npmjs.com/package/@hxp-tools/godpowers)
-[![Release 7.8.0](https://img.shields.io/badge/release-v7.8.0-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.8.0)
+[![Release 7.8.1](https://img.shields.io/badge/release-v7.8.1-69edb8?labelColor=101722)](https://github.com/hannsxpeter/godpowers/releases/tag/v7.8.1)
 [![T3 Code](https://img.shields.io/badge/T3_Code-Claude_%2B_Codex-f2ebdd?labelColor=101722)](#t3-code)
 [![CI on main](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hannsxpeter/godpowers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f2ebdd?labelColor=101722)](LICENSE)
@@ -88,7 +88,8 @@ including any left by interrupted writes.
 ## What's new in 7.8
 
 - Reviewers can share a provider and model with the builders. Each review
-  still needs a fresh session that built none of the change.
+  still needs a fresh session that built none of the change. The lead checks
+  this in the host.
 
 Added in 7.7:
 
@@ -164,11 +165,14 @@ and `godpowers clean --dry-run`.
 ## Limits
 
 Godpowers records check results. Reviewer identities and outcomes are
-self-reported and unauthenticated. Anyone who rewrites the ledger can
-recompute its digests.
+self-reported and unauthenticated. The CLI checks their format and
+consistency but cannot observe sessions, so the lead confirms in the host
+that the reviewer or auditor built none of the change. Anyone who rewrites
+the ledger can recompute its digests.
 
 The [published comparison](docs/behavior-eval.md#first-isolated-comparison)
 covers six small examples on an earlier version, outside production.
+To test a change yourself, [compare any two versions](docs/behavior-eval.md#test-one-change).
 
 [Reference](docs/reference.md) · [Architecture](ARCHITECTURE.md) ·
 [Behavioral evaluations](docs/behavior-eval.md) · [Contributing](CONTRIBUTING.md) ·
