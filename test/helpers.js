@@ -25,14 +25,12 @@ function isolateHookFiles(t) {
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
 }
 
-// The advisory skips a slow Git call in production. Test the result of
-// real Git plumbing without making correctness depend on a fast spawn.
-function allowSlowGit(t) {
+// Hooks skip a slow Git or mkfifo call in production. Test the result of the
+// real commands without making correctness depend on a fast spawn.
+function allowSlowSpawns(t) {
   t.mock.method(require('node:child_process'), 'spawnSync', (cmd, args, options) => {
-    if (cmd === 'git' && args[0] === '--no-pager' && options?.timeout === 250) {
-      return spawnSync(cmd, args, { ...options, timeout: 5000 });
-    }
-    return spawnSync(cmd, args, options);
+    const short = path.basename(cmd) === 'mkfifo' || (cmd === 'git' && args[0] === '--no-pager');
+    return spawnSync(cmd, args, short && options?.timeout === 250 ? { ...options, timeout: 5000 } : options);
   });
 }
 
@@ -127,4 +125,4 @@ function agentFlags(kind) {
   return kind === 'review' ? ['--reviewer', REVIEWER, '--builder', BUILDER] : ['--reviewer', REVIEWER];
 }
 
-module.exports = { REVIEWER, BUILDER, agentRoles, agentFlags, tempDir, isolateHookFiles, allowSlowGit, write, read, git, gitRepo, stateText, v7Repo, run };
+module.exports = { REVIEWER, BUILDER, agentRoles, agentFlags, tempDir, isolateHookFiles, allowSlowSpawns, write, read, git, gitRepo, stateText, v7Repo, run };

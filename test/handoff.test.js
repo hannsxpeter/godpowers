@@ -4,9 +4,9 @@ const fs = require('node:fs');
 
 const evidence = require('../lib/evidence');
 const gitTools = require('../lib/git');
-const { git, read, run, stateText, tempDir, v7Repo, write, allowSlowGit, agentFlags } = require('./helpers');
+const { git, read, run, stateText, tempDir, v7Repo, write, allowSlowSpawns, agentFlags } = require('./helpers');
 
-test.beforeEach(allowSlowGit);
+test.beforeEach(allowSlowSpawns);
 
 const LEDGER = '.godpowers/evidence.jsonl';
 const STATE = '.godpowers/STATE.md';
