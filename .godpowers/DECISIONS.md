@@ -66,8 +66,8 @@ Context: The first review of the redesign found custom `docs:` globs still widen
 Decision: A path is documentation only if the built-in rule says so, it is not an instruction file or high-risk path, and, when `docs:` lists globs, one of them matches. A STATE.md with validation errors, at the baseline or in the working tree, gives no documentation allowance and a high tier. The ship gate blocks outside git.
 Why: A setting a repository controls should only be able to make a gate stricter. That closes the remaining class of findings by construction instead of one case at a time.
 
-## 2026-11-09: Adopt tstack's checkable ideas, not its pull request workflow
-Context: tstack (Theo Browne's agent skills, MIT) automates the pull request lifecycle: a review loop with GPT Sol, a three-model council, a PR watcher script, and unattended merging.
+## 2026-11-09: Adopt checkable ideas, not an automated pull request workflow
+Context: Some agent skills automate the pull request lifecycle: a review loop with GPT Sol, a three-model council, a PR watcher script, and unattended merging.
 Decision: Take what the CLI can check or what costs a few tokens: a verdict block printed from the ledger, the reviewer on review records, review-growth and base-drift warnings, trigger-style descriptions, Codex skill metadata, and unattended-run guidance in /god. Do not adopt council, the pr-wait watcher, unattended merging, or the PR comment and filing skills.
 Why: Code over prose, and use what the host provides. Hosts already watch pull requests, three reviewers per round triples review cost with no evidence it pays (docs/ab-eval.md), and merging is the user's irreversible step.
 
@@ -196,5 +196,5 @@ Scope: Review passes and Council assessments. A same-provider review gives up th
 ## 2026-12-23: Attribute evaluation results to one change
 Context: The behavioral suite always compared with 7.3.0, which mixes every later change. The A/B worktree path named the arm to its reviewer.
 Decision: Compare with 7.8.0 by default and accept any `--baseline`. Label a case helped or hurt only when two pairs agree, none disagree and one component the case uses changed. Give A/B worktrees random names outside the output directory.
-Why: Harness2 research treats bundled or single-run differences as confounded. Its per-task improvement loop is excluded because it adds runs to every task and has no ground-truth check.
+Why: Bundled or single-run differences are confounded. A per-task improvement loop from outside research was considered and excluded because it adds runs to every task and has no ground-truth check.
 Scope: Repository evaluation scripts. The shipped CLI, skills and gates are unchanged. Published results keep their 7.3.0 label.
