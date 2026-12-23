@@ -139,11 +139,11 @@ retry the clean install before creating the GitHub release.
 
 Back up settings, custom agents and hooks first. Set `from` to the
 installed version and `to` to the release you want to restore. Keep only
-the flags for the hosts you use. This example rolls back from 7.8.1 to 7.8.0.
+the flags for the hosts you use. This example rolls back from 7.9.0 to 7.8.1.
 
 ```bash
-from=7.8.1
-to=7.8.0
+from=7.9.0
+to=7.8.1
 npx -y "@hxp-tools/godpowers@$from" --claude --codex --grok-build --antigravity --global --uninstall
 npx -y "@hxp-tools/godpowers@$to" --claude --codex --grok-build --antigravity --global
 npx -y "@hxp-tools/godpowers@$to" doctor
@@ -151,6 +151,9 @@ npx -y "@hxp-tools/godpowers@$to" doctor
 
 If you installed the npm CLI globally, also run
 `npm install -g --ignore-scripts "@hxp-tools/godpowers@$to"`.
+For Devin, use `--windsurf` in both commands, because 7.8.1 has no `--devin`
+flag. The 7.8.1 files for Devin and Antigravity are in their older folders,
+which the current tools may not load.
 Restore any custom agent settings and recheck local hooks and CLI scripts.
 Keep the CLI and installed skills on the same version. Council and linked
 work features require 7.7 or later. A ledger with a Council round whose

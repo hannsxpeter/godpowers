@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.9.0] - 2026-12-23
+
+Devin replaces Windsurf and Antigravity replaces Gemini CLI. The files
+installed for other hosts are unchanged.
+
 ### Added
 
 - `--devin` installs skills and subagents where Devin reads them. `--windsurf`
@@ -21,6 +26,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Installing or uninstalling Devin or Antigravity removes the Godpowers files
   that earlier versions put in `.windsurf`, `.gemini` and `.antigravity`, and
   prints the paths. `doctor` lists them until then.
+- Roles in both hosts use the host's documented tool names. In Antigravity the
+  planner, reviewer and auditor can only read files.
+- For every host, the installer lists the old files it removed instead of
+  counting them. `doctor --json` names these hosts `devin` and `antigravity`,
+  not `windsurf` and `gemini`.
+- The gate treats files in `.agent/` and `.devin/` as agent instructions, not
+  documentation.
+
+### Upgrade
+
+If you use Windsurf, Devin, Gemini CLI or Antigravity, rerun the installer:
+`npx -y @hxp-tools/godpowers@7.9.0 --devin --antigravity --global`. Name only
+the hosts you use. Repeat with `--local` in projects that have their own copy.
 
 ## [7.8.1] - 2026-12-23
 
