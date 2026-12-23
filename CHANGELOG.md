@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `--devin` installs skills and subagents where Devin reads them. `--windsurf`
+  now means the same host.
+- `--agy` is a short flag for Antigravity. `--gemini` now means the same host.
+
+### Changed
+
+- Antigravity installs into `~/.gemini/config`, the folder that the app and
+  `agy` read. The previous `~/.antigravity` and `~/.gemini` copies were flat
+  files that `agy` does not load.
+- Installing or uninstalling Devin or Antigravity removes the Godpowers files
+  that earlier versions put in `.windsurf`, `.gemini` and `.antigravity`, and
+  prints the paths. `doctor` lists them until then.
+
 ## [7.8.1] - 2026-12-23
 
 CLI behavior is unchanged. The npm package has updated documentation and

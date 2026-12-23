@@ -328,7 +328,7 @@ test('doctor reports installs, missing hooks, and leftovers', () => {
   assert.ok(claude.legacy.some(l => /no longer shipped/.test(l)));
   const codex = result.runtimes.find(r => r.key === 'codex');
   assert.ok(codex.agents.missing.length === 4, '.md agents do not count for Codex');
-  assert.match(doctorTools.formatDoctor(result), /6\.x leftovers/);
+  assert.match(doctorTools.formatDoctor(result), /Leftovers from an earlier version: godpowers-references/);
   install.install('claude', { srcDir: SRC, base });
   install.install('codex', { srcDir: SRC, base });
   result = doctorTools.doctor({ base, srcDir: SRC, project: tempDir() });

@@ -439,7 +439,7 @@ test('agent instruction files and high-risk paths are never documentation', () =
   const parse = overrides => require('../lib/state').parse(stateText(overrides));
   const instructions = [
     'AGENTS.md', 'sub/CLAUDE.md', 'GEMINI.md', 'skills/god/SKILL.md', 'x/SKILL.md', '.cursorrules', '.windsurfrules', '.github/copilot-instructions.md',
-    '.claude/commands/ship.md', '.codex/prompts/a.md', '.cursor/rules/a.md', '.agents/notes.md', '.gemini/x.md', '.windsurf/x.md',
+    '.claude/commands/ship.md', '.codex/prompts/a.md', '.cursor/rules/a.md', '.agents/notes.md', '.gemini/x.md', '.agent/x.md', '.windsurf/x.md', '.devin/x.md',
     'agents/reviewer.md', 'docs/skills/intro.md', 'prompts/system.md', 'Agents.MD', 'SKILLS/readme.md'
   ];
   for (const rel of instructions) {

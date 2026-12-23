@@ -17,7 +17,7 @@ function sandbox(t, xdg) {
   const cwd = path.join(root, 'project');
   fs.mkdirSync(home);
   fs.mkdirSync(cwd);
-  const env = { HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: xdg === true ? path.join(root, 'config') : xdg || '' };
+  const env = { HOME: home, USERPROFILE: home, APPDATA: '', XDG_CONFIG_HOME: xdg === true ? path.join(root, 'config') : xdg || '' };
   return { root, home, cwd, env };
 }
 

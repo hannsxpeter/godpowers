@@ -25,15 +25,14 @@ body:
         - T3 Code with Claude Code
         - T3 Code with Codex
         - Grok Build or Cursor
-        - Windsurf
+        - Devin (formerly Windsurf)
         - OpenCode
-        - Gemini CLI
         - GitHub Copilot
         - Augment
         - Trae
         - Cline
         - Kilo
-        - Antigravity
+        - Antigravity (agy, formerly Gemini CLI)
         - Qwen Code
         - CodeBuddy
         - Pi
